@@ -42,6 +42,8 @@ function modal(title,html) {
 }
 function home(tab){
   mode=tab
+  $('submit').disabled=false
+  $('entry').querySelector('.demo').disabled=false
   $('codebox').hidden=mode!=='join'
   $('code').required=mode==='join'
   $('submit').innerHTML=(mode==='join'?'加入房间':'创建房间')+' <span>→</span>'
@@ -80,15 +82,15 @@ function renderFeed(){
 }
 async function act(op, extra={}){
   const sync=op==='sync'
-  if(sync && (syncing || !seatToken) || !sync && busy)return
+  if(sync && (busy || syncing || !seatToken) || !sync && busy)return
   if(sync)syncing=true
   else busy=true
   const before=seatToken
   try{
     const response=await fetch('./game',{method:'POST',headers:{'Content-Type':'application/json', Authorization:'Bearer '+seatToken},
-      body:JSON.stringify({op,code:state?.code,rev:state?.rev,...extra}),signal:AbortSignal.timeout(9500)})
+      body:JSON.stringify({op,code:state?.code,rev:state?.rev,...extra}),signal:AbortSignal.timeout(sync?12500:25000)})
     const result=await response.json()
-    if(before!==seatToken)return
+    if(before!==seatToken||sync&&busy)return
     if(!response.ok){
       if([401,404].includes(response.status)&&before){
         if(extra.code)storage.set(extra.code,'')

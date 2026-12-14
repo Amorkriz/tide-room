@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0b2939">
   <title>怒海求生 · Lifeboat</title>
   <link rel="icon" href="mark.svg">
-  <link rel="preload" as="image" href="sea.webp" fetchpriority="high">
-  <link rel="preload" as="image" href="cast.webp">
-  <link rel="preload" as="image" href="passengers.webp">
+  <link rel="preload" as="image" href="fast-sea.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="fast-cast.webp">
+  <link rel="preload" as="image" href="fast-passengers.webp">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="motion.css">
   <script type="module" src="app.js"></script>
@@ -49,8 +49,8 @@
     <label id="codebox" hidden>房间码<input id="code" maxlength="8" placeholder="输入 8 位房间码" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
     <label>你的昵称<input id="name" maxlength="10" placeholder="给自己取个昵称" required autocomplete="nickname"></label>
     <fieldset><legend>候船头像</legend><div id="avatars"></div></fieldset>
-    <button class="primary" id="submit">创建房间</button>
-    <button type="button" class="demo" data-do="practice">单人试局 · 选择版本与电脑同船　↗</button>
+    <button class="primary" id="submit" disabled>正在准备牌桌…</button>
+    <button type="button" class="demo" data-do="practice" disabled>单人试局 · 选择版本与电脑同船　↗</button>
     <p class="fine">4–8 人 · 基础版、食人族、借酒壮胆可选</p>
   </form>
   <div class="edition">01 <span></span> 落日灯塔　/　SUNSET CAPE</div>

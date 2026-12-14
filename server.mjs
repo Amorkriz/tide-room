@@ -9,6 +9,8 @@ const files = new Map(Object.entries({
   '/formats.js':'text/javascript', '/navigation.js':'text/javascript', '/guide.js':'text/javascript','/illustrations.js':'text/javascript','/cast.webp':'image/webp',
   '/album.html':'text/html','/album.css':'text/css','/album.js':'text/javascript','/passengers.webp':'image/webp',
   '/mark.svg':'image/svg+xml','/compass.svg':'image/svg+xml',
+  '/fast-sea.webp':'image/webp','/fast-cast.webp':'image/webp','/fast-portraits.webp':'image/webp',
+  '/fast-supplies.webp':'image/webp','/fast-passengers.webp':'image/webp',
   '/sea.webp':'image/webp','/supplies.webp':'image/webp','/portraits.webp':'image/webp'
 }).map(([url,type])=>[url,{type,bytes:readFileSync(new URL('./public'+(url==='/'?'/index.html':url),import.meta.url))}]))
 const rates = new Map()
