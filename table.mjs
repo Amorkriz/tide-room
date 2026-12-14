@@ -1,207 +1,156 @@
-import { randomBytes, randomInt } from 'node:crypto'
-
-export const rooms = new Map()
-export const TTL = 6 * 60 * 60 * 1000
-const randomKey = n => randomBytes(n).toString('hex')
-function ensure(ok, message = '这个操作现在不可用', status = 400) {
-  if (!ok) throw Object.assign(new Error(message), { status })
-}
-function clean(s, limit) {
-  ensure(typeof s === 'string')
-  const t = s.replace(/[\p{Cc}\p{Cf}]/gu, '').trim()
-  ensure(t.length && Array.from(t).length <= limit, '请输入 1 到 ' + limit + ' 个字符')
+import { randomBytes,randomInt } from 'node:crypto'
+import { check,setup,log,viewGame,move } from './game.mjs'
+import { choose } from './bot.mjs'
+import { awake } from './public/data.js'
+export const rooms=new Map()
+export const TTL=6*3600000
+const key=n=>randomBytes(n).toString('hex')
+const online=p=>p.bot||Date.now()-p.seen<15000
+function clean(s,n){
+  check(typeof s==='string')
+  const t=s.replace(/[\p{Cc}\p{Cf}]/gu,'').trim()
+  check(t.length&&Array.from(t).length<=n,'请输入 1 至 '+n+' 个字符')
   return t
 }
-function shuffle(array) {
-  for (let i = array.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1)
-    ;[array[i], array[j]] = [array[j], array[i]]
-  }
-  return array
-}
-function deck(custom) {
-  let labels = []
-  if (custom) {
-    ensure(typeof custom === 'string')
-    labels = custom.split(/\r?\n/).filter(x => x.trim()).map(s => clean(s, 32))
-    ensure(labels.length > 0 && labels.length <= 240, '自定义牌组需要 1 到 240 张牌')
-  } else {
-    // Artwork preview only. No game deck, card attributes or automatic rules.
-    const samples = ['罗盘', '水壶', '救生圈', '海图', '风灯', '望远镜']
-    labels = Array.from({length: 8}, () => shuffle([...samples])).flat()
-  }
-  const cards = labels.map(label => ({ label, id: randomKey(6) }))
-  return custom ? shuffle(cards) : cards
-}
-function announce(r, text, who) {
-  r.log.push({ n: ++r.seq, text, who })
-  if (r.log.length > 80) r.log.shift()
-}
-function touch(r) {
+function touch(r,changed=true){
+  if(changed)r.step++
   r.rev++
-  r.changed = Date.now()
+  r.changed=Date.now()
 }
-function newRoom() {
-  ensure(rooms.size < 120, '房间已满，请稍后再试')
-  let code
-  do {
-    code = Array.from({ length: 8 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
-  } while (rooms.has(code))
-  return { code, rev: 0, players: [], log: [], seq: 0, started: false, pile: [], table: [], discard: [] }
-}
-function seat(r, b) {
-  ensure(r.players.length < 8, '这桌已经坐满了')
-  const name = clean(b.name, 10)
-  ensure(!r.players.some(p => p.name === name), '昵称已被使用，请换一个')
-  ensure(Number.isInteger(b.avatar) && b.avatar >= 0 && b.avatar < 6)
-  const p = {
-    name, avatar: b.avatar, id: randomKey(6), token: randomKey(24), hand: [],
-    points: 0, ready: false, seen: Date.now()
-  }
-  if (!r.players.length) r.host = p.id
+function seat(r,b,bot=false){
+  check(!r.started,'本局已开始，不能中途加入')
+  check(r.players.length<6,'这艘船已经满员')
+  const name=clean(b.name,10)
+  check(!r.players.some(p=>p.name===name),'昵称已有人使用')
+  check(Number.isInteger(b.avatar)&&b.avatar>=0&&b.avatar<6)
+  const p={id:key(6),token:key(24),name,avatar:b.avatar,ready:bot,bot,seen:Date.now()}
+  if(!r.players.length)r.host=p.id
   r.players.push(p)
-  announce(r, name + ' 入座')
+  log(r,name+' 登船')
   touch(r)
   return p
 }
-function remove(r, p) {
-  r.discard.push(...p.hand)
-  const i = r.players.indexOf(p)
-  r.players.splice(i, 1)
-  if (r.host === p.id) r.host = r.players.find(x => Date.now() - x.seen < 15000)?.id ?? r.players[0]?.id
-  if (r.active === p.id) r.active = (r.players[i] || r.players[0])?.id
-  if (!r.players.length) rooms.delete(r.code)
-  announce(r, p.name + ' 已离桌')
+function computer(r){
+  const name=['海岬','远帆','灯塔','北风','盐花','蓝鲸','飞鱼'].find(s=>!r.players.some(p=>p.name===s))
+  seat(r,{name,avatar:r.players.length},true)
 }
-// Build a new public view. Neither the draw pile nor opponents' private cards are serialized.
-function view(r, me) {
-  return {
-    code: r.code, rev: r.rev, host: r.host, self: me.id, started: r.started, preview: r.preview, active: r.active,
-    hand: me.hand.map(c => ({ ...c })), table: r.table.map(c => ({ ...c })),
-    remaining: r.pile.length, discarded: r.discard.length, log: r.log.slice(),
-    players: r.players.map(p => ({
-      name: p.name, id: p.id, avatar: p.avatar, points: p.points, ready: p.ready,
-      count: p.hand.length, online: Date.now() - p.seen < 15000
-    }))
+function room(b){
+  check(rooms.size<120,'房间暂时已满')
+  let code
+  do {code=Array.from({length:8},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')}
+  while(rooms.has(code))
+  const r={code,players:[],step:0,rev:0,log:[],seq:0,started:false}
+  const p=seat(r,b)
+  if(b.practice){
+    while(r.players.length<6)computer(r)
+    setup(r)
+    runBots(r)
+  }
+  rooms.set(code,r)
+  return {state:view(r,p),token:p.token}
+}
+function runBots(r){
+  // Stop at each human decision. Agents see exactly the view of their seat.
+  for(let i=0;r.started&&!r.results&&i<450;i++){
+    const p=r.players.find(q=>(q.bot||q.auto)&&awake(q)&&
+      (r.active?q.id===r.active:!r.done.includes(q.id)))
+    if(!p)return
+    const s=viewGame(r,p)
+    const cmd=choose(s)||s.moves.find(m=>!['give','show'].includes(m.op))
+    if(!cmd)return
+    move(r,p,cmd)
   }
 }
-function deal(r, b) {
-  const pile = deck(b.custom)
-  const count = b.count
-  ensure(Number.isInteger(count) && count >= 0 && count <= 15, '每人可以发 0 到 15 张')
-  ensure(pile.length >= r.players.length * count, '牌不够，请减少每人张数或补充牌组')
-  r.preview = !b.custom
-  r.pile = pile
-  r.table = []
-  r.discard = []
-  r.started = true
-  r.active = r.host
-  for (const p of r.players) {
-    p.hand = pile.splice(0, count)
-    if (r.preview) shuffle(p.hand)
-    p.points = 0
-    p.ready = false
+function view(r,p){
+  const state=r.started?viewGame(r,p):{players:r.players.map(({name,id,avatar,bot,ready})=>({name,id,avatar,bot,ready}))}
+  state.players.forEach((q,i)=>{q.online=online(r.players[i])})
+  return structuredClone({...state,code:r.code,host:r.host,started:r.started,rev:r.rev,step:r.step,self:p.id,log:r.log})
+}
+function leave(r,p){
+  if(r.started&&!r.results){
+    p.bot=true
+    p.token=key(24)
+    log(r,p.name+' 离桌，由电脑接手')
+  }else{
+    if(r.results){p.bot=true;p.token=key(24)}
+    else r.players.splice(r.players.indexOf(p),1)
+    log(r,p.name+' 离船')
   }
-  announce(r, r.preview ? '插画预览 · 仅供试用交互，无自动规则' : '已分发房主自备的文字卡')
+  const humans=r.players.filter(q=>!q.bot)
+  if(!humans.length){rooms.delete(r.code);return}
+  if(p.id===r.host)r.host=(humans.find(online)||humans[0]).id
+  runBots(r)
 }
-function take(cards, id) {
-  const i = cards.findIndex(c => c.id === id)
-  ensure(i >= 0, '牌已移走，请重新选择', 409)
-  return cards.splice(i, 1)[0]
-}
-function perform(r, p, b) {
-  const host = r.host === p.id
-  const target = r.players.find(x => x.id === b.target)
-  const say = s => announce(r, p.name + ' ' + s)
-  switch (b.op) {
-    case 'leave': return remove(r, p)
-    case 'chat': return announce(r, clean(b.text, 180), p.name)
+function command(r,p,b){
+  const host=p.id===r.host
+  const q=r.players.find(x=>x.id===b.target)
+  switch(b.op){
+    case 'leave':return leave(r,p)
+    case 'chat':return log(r,clean(b.text,180),p.name)
+    case 'claim':
+      check(Date.now()-r.players.find(x=>x.id===r.host).seen>=30000,'房主需离线满 30 秒')
+      r.host=p.id
+      return log(r,p.name+' 接任房主')
+    case 'auto':
+      check(host&&q&&!q.bot&&r.started&&!r.results&&Date.now()-q.seen>=30000,'仅房主可托管离线满 30 秒的玩家')
+      q.auto=true
+      log(r,q.name+' 暂由电脑接管，重连后自动恢复')
+      return runBots(r)
     case 'ready':
-      ensure(!r.started)
-      p.ready = !p.ready
+      check(!r.started&&!host)
+      p.ready=!p.ready
       return
-    case 'claim': {
-      const owner = r.players.find(x => x.id === r.host)
-      ensure(Date.now() - owner.seen > 30000, '房主暂未离线满 30 秒')
-      r.host = p.id
-      return say('接任房主')
-    }
-    case 'delegate':
-      ensure(host && target && target !== p)
-      r.host = target.id
-      return say('将房主交给了 ' + target.name)
-    case 'deal':
-      ensure(host, '只有房主可以发牌', 403)
-      return deal(r, b)
-  }
-  ensure(r.started, '请先发牌')
-  switch (b.op) {
-    case 'draw':
-      ensure(r.pile.length, '牌堆已经空了')
-      p.hand.push(r.pile.pop())
-      return say('摸了一张牌')
-    case 'play': {
-      const card = take(p.hand, b.card)
-      r.table.push({ ...card, by: p.name })
-      return say('打出了 ' + card.label)
-    }
-    case 'hide':
-      r.discard.push(take(p.hand, b.card))
-      return say('暗弃一张牌')
-    case 'give':
-      ensure(target && target !== p, '请选择另一位玩家')
-      target.hand.push(take(p.hand, b.card))
-      return say('私下递给 ' + target.name + ' 一张牌')
-    case 'pick': {
-      const { label } = take(r.table, b.card)
-      p.hand.push({ label, id: randomKey(6) })
-      return say('收回了明牌 ' + label)
-    }
-    case 'sweep':
-      ensure(r.table.length)
-      r.discard.push(...r.table.splice(0).map(({label, id}) => ({label, id})))
-      return say('清理了桌面')
-    case 'recycle':
-      ensure(host && r.discard.length)
-      r.pile = shuffle([...r.pile,...r.discard].map(({label}) => ({label, id: randomKey(6)})))
-      r.discard = []
-      return say('将弃牌洗回牌堆')
-    case 'mark':
-      ensure(target)
-      r.active = target.id
-      return say('将行动标记移给 ' + target.name)
-    case 'score':
-      ensure(b.delta === 1 || b.delta === -1)
-      ensure(Math.abs(p.points + b.delta) <= 999)
-      p.points += b.delta
-      return say('将自己的分数改为 ' + p.points)
-    default: ensure(false)
+    case 'addBot':
+      check(host)
+      return computer(r)
+    case 'removeOffline':
+      check(host&&!r.started&&q&&!q.bot&&Date.now()-q.seen>=30000,'仅可移除离线满 30 秒的玩家')
+      return leave(r,q)
+    case 'removeBot':
+      check(host&&!r.started&&q?.bot)
+      r.players.splice(r.players.indexOf(q),1)
+      return log(r,q.name+' 离船')
+    case 'start':
+      check(host&&!r.started,'只有房主可以开局')
+      check(r.players.every(x=>x===p||x.ready),'请等待其他玩家准备')
+      setup(r)
+      return runBots(r)
+    case 'again':
+      check(host&&r.results,'结算后房主可以开启新局')
+      r.players=r.players.filter(x=>!x.bot||x.ready)
+      for(const x of r.players){x.ready=x.bot;x.auto=false}
+      r.started=false
+      r.results=null
+      return log(r,'已回到船舱，等待新一局')
+    case 'play':
+      check(r.started&&b.move&&typeof b.move==='object')
+      check(b.step===r.step,'局面已更新，请重新选择',409)
+      move(r,p,b.move)
+      return runBots(r)
+    default:check(false,'无效操作')
   }
 }
-
-export function request(b, token) {
-  ensure(b && typeof b === 'object')
-  if (b.op === 'create') {
-    const r = newRoom()
-    const p = seat(r, b)
-    if (b.practice) deal(r, { count: 5 })
-    rooms.set(r.code, r)
-    return { state: view(r, p), token: p.token }
+export function request(b,token){
+  check(b&&typeof b==='object')
+  if(b.op==='create')return room(b)
+  const r=rooms.get(b.code)
+  check(r,'房间已关闭或房间码无效',404)
+  if(b.op==='join'){
+    const p=seat(r,b)
+    return {state:view(r,p),token:p.token}
   }
-  const r = rooms.get(b.code)
-  ensure(r, '牌桌不存在或已过期', 404)
-  if (b.op === 'join') {
-    const p = seat(r, b)
-    return { state: view(r, p), token: p.token }
+  const p=r.players.find(x=>!x.bot&&x.token===token)
+  check(p,'座位已失效，请重新入座',401)
+  p.seen=Date.now()
+  if(p.auto){p.auto=false;log(r,p.name+' 已回到船上');touch(r)}
+  if(b.op==='sync'){
+    if(b.rev===r.rev)return {online:r.players.filter(online).map(x=>x.id)}
+  }else{
+    const {phase,day,done}=r
+    command(r,p,b)
+    // Parallel acknowledgements for the same unchanged event commute.
+    const ack=b.op==='play'&&b.move.op==='done'&&phase===r.phase&&day===r.day&&done===r.done
+    touch(r,b.op!=='chat'&&!ack)
   }
-  const p = r.players.find(x => x.token === token)
-  ensure(p, '座位已失效，请重新入座', 401)
-  p.seen = Date.now()
-  if (b.op === 'sync') {
-    if (b.rev === r.rev) return { online: r.players.filter(x => Date.now() - x.seen < 15000).map(x=>x.id) }
-  } else {
-    perform(r, p, b)
-    touch(r)
-  }
-  return b.op === 'leave' ? { left: true } : { state: view(r, p) }
+  return b.op==='leave'?{left:true}:{state:view(r,p)}
 }

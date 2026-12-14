@@ -1,12 +1,12 @@
 [Unit]
-Description=Tide Room multiplayer UI
+Description=Lifeboat multiplayer game
 After=network.target
 
 [Service]
 DynamicUser=yes
 WorkingDirectory=/opt/tide-room/current
 ExecStart=/opt/tide-room/bin/node server.mjs
-Environment=NODE_ENV=production PORT=18764 TRUST_PROXY=1
+Environment=NODE_ENV=production PORT=18767 TRUST_PROXY=1
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true

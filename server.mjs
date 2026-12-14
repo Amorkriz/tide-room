@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { request, rooms, TTL } from './table.mjs'
 
 const files = new Map(Object.entries({
-  '/':'text/html', '/style.css':'text/css', '/app.js':'text/javascript','/art.js':'text/javascript',
+  '/':'text/html', '/style.css':'text/css', '/app.js':'text/javascript','/data.js':'text/javascript',
+  '/guide.js':'text/javascript','/illustrations.js':'text/javascript','/cast.webp':'image/webp',
   '/mark.svg':'image/svg+xml','/compass.svg':'image/svg+xml',
   '/sea.webp':'image/webp','/supplies.webp':'image/webp','/portraits.webp':'image/webp'
 }).map(([url,type])=>[url,{type,bytes:readFileSync(new URL('./public'+(url==='/'?'/index.html':url),import.meta.url))}]))
@@ -25,11 +26,11 @@ const app=createServer(async (req,res)=>{
   const url=req.url.split('?')[0]
   const json=(data,n=200)=>res.writeHead(n,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(data))
   if(['HEAD','GET'].includes(req.method)){
-    if(url==='/health') return json({ok:true,service:'tide-room'})
+    if(url==='/health') return json({ok:true,service:'lifeboat',version:1})
     const file=files.get(url)
     if(file) return res.writeHead(200,{'Content-Type':file.type.startsWith('text/')?file.type+'; charset=utf-8':file.type}).end(file.bytes)
   }
-  if(url!=='/api'||req.method!=='POST') return json({error:'无此路径'},404)
+  if(url!=='/game'||req.method!=='POST') return json({error:'无此路径'},404)
   try {
     if(req.headers['content-type']?.split(';')[0]!=='application/json' ||
        req.headers['sec-fetch-site']==='cross-site' ||
@@ -40,7 +41,7 @@ const app=createServer(async (req,res)=>{
     req.setEncoding('utf8')
     for await (const chunk of req) {
       body+=chunk
-      if(body.length>32768) return json({error:'牌组太长'},413)
+      if(body.length>32768) return json({error:'请求过长'},413)
     }
     const b=JSON.parse(body)
     if(b?.op==='create'&&!allow('create:'+ip,12)) return json({error:'创建频繁，请稍后再试'},429)
@@ -51,6 +52,6 @@ const app=createServer(async (req,res)=>{
   }
 })
 app.requestTimeout=15000
-app.listen(Number(process.env.PORT||18764),process.env.HOST||'127.0.0.1',()=>{
-  console.log('Tide Room running on port '+app.address().port)
+app.listen(Number(process.env.PORT||18767),process.env.HOST||'127.0.0.1',()=>{
+  console.log('Lifeboat running on port '+app.address().port)
 })

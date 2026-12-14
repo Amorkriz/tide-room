@@ -1,16 +1,20 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { illustration } from '../public/art.js'
+import { picture } from '../public/illustrations.js'
 
-test('each illustrated sample has its own cell, unknown labels have no image', () => {
-  const labels = ['罗盘', '水壶', '救生圈', '海图', '风灯', '望远镜']
-  labels.forEach((name, i) => assert.match(illustration(name), new RegExp('tile' + i + '"')))
-  for (const text of ['custom', 'constructor', '<img src=x>']) assert.equal(illustration(text), '')
+test('card illustrations work as inline SVG without external resources', () => {
+  const names=['cash','jewels','painting','parasol','medical','flare','chum','power','oars','fight','gull','overboard','thirst','heart','hate','boat','water']
+  assert.equal(new Set(names.map(picture)).size,names.length)
+  for(const kind of names){
+    const svg=picture(kind)
+    assert.match(svg,/^<svg.*viewBox="0 0 96 96"/)
+    assert.doesNotMatch(svg,/<script|<image|onload|href=/i)
+  }
 })
 
-test('the scene and both atlases are WebP, each atlas contains six square cells', () => {
-  for (const name of ['sea', 'portraits', 'supplies']) {
+test('the scene and all atlases are WebP, each atlas contains six square cells', () => {
+  for (const name of ['sea', 'cast', 'portraits', 'supplies']) {
     const file = readFileSync(new URL('../public/' + name + '.webp', import.meta.url))
     assert.equal(file.toString('ascii', 8, 12), 'WEBP')
     if (name === 'sea') continue

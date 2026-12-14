@@ -1,7 +1,7 @@
 {
   "name": "tide-room",
-  "version": "0.1.0",
-  "description": "海难求生主题 · 原创联机界面预览",
+  "version": "1.0.0",
+  "description": "怒海求生 · Lifeboat 中文联机基础版",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20" },
