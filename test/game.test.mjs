@@ -195,7 +195,8 @@ test('support is binding, all losing supporters are wounded and the attacker get
   assert.ok(!legal(r, c, 'defend'))
   play(r, k, 'defend')
   finish(r, 'fight')
-  assert.equal(a.hand[0].kind, 'cash')
+  assert.equal(a.face[0].kind, 'cash')
+  assert.equal(a.hand.length, 0)
   assert.equal(b.face.length, 0)
   assert.deepEqual(r.players.map(p => p.wounds), [0, 1, 0, 0, 0, 1])
   assert.deepEqual(r.players.filter(p => p.fought).map(p => p.role), [...'LSCK'])
@@ -214,24 +215,63 @@ test('a single-use combat bonus reverses the result and is discarded', () => {
   assert.equal(a.hand.length + a.face.length, 0)
 })
 
-test('a contested item cannot disappear while its owner responds or fights', () => {
+test('a requested card may be handed on before answering, and retains its visibility', () => {
   for (const hidden of [true, false]) {
     const r = actions()
     const [a, b, c] = r.players
+    const item = card('cash')
+    const oldId = item.id
+    b[hidden ? 'hand' : 'face'].push(item)
+    play(r, a, 'mug', { target: b.id, card: hidden ? 'hidden' : item.id })
+    play(r, b, 'give', { card: item.id, target: c.id })
+    assert.equal(r.phase, 'respond')
+    assert.equal(active(r), b)
+    assert.notEqual(item.id, oldId)
+    assert.deepEqual(c.hand, hidden ? [item] : [])
+    assert.deepEqual(c.face, hidden ? [] : [item])
+    play(r, b, 'accept')
+    assert.equal(r.phase, 'action')
+    assert.equal(active(r), b)
+    assert.equal(a.hand.length + a.face.length + b.hand.length + b.face.length, 0)
+  }
+})
+
+test('a passenger can expose their last hidden card before accepting a random demand', () => {
+  const r = actions()
+  const [a, b] = r.players
+  const item = card('cash')
+  b.hand = [item]
+  play(r, a, 'mug', { target: b.id, card: 'hidden' })
+  play(r, b, 'show', { card: item.id })
+  play(r, b, 'accept')
+  assert.deepEqual(b.face, [item])
+  assert.equal(b.hand.length + a.hand.length + a.face.length, 0)
+  assert.equal(active(r), b)
+})
+
+test('a contested flare can be spent in the fight, leaving nothing for the winning attackers', () => {
+  for (const hidden of [true, false]) {
+    const r = actions()
+    const [a, b, c, m] = r.players
     const item = card('flare')
     b[hidden ? 'hand' : 'face'].push(item)
     play(r, a, 'mug', { target: b.id, card: hidden ? 'hidden' : item.id })
-    assert.ok(!legal(r, b, 'give', { card: item.id }))
     play(r, b, 'refuse')
-    assert.ok(!legal(r, b, 'show', { card: item.id }))
-    assert.ok(!legal(r, b, 'boost', { card: item.id }))
     play(r, b, 'done')
     assert.ok(!legal(r, b, 'done'))
     play(r, c, 'attack')
     assert.ok(legal(r, b, 'done'))
+    play(r, a, 'done')
+    play(r, b, 'boost', { card: item.id })
+    assert.ok(legal(r, a, 'done'))
+    assert.equal(viewGame(r, a).fight.d, roles.S.size + 8)
+    play(r, m, 'attack')
     finish(r, 'fight')
-    assert.equal(a.hand[0].kind, 'flare')
+    assert.equal(b.wounds, 1)
+    assert.deepEqual(r.discard, [item])
+    assert.equal(a.hand.length + a.face.length, 0)
     assert.equal(b.face.length + b.hand.length, 0)
+    assert.equal(active(r), b)
   }
 })
 
@@ -272,6 +312,29 @@ test('oar and compass add choices, unused choices go back before the resolved ca
   assert.deepEqual(r.nav.slice(-4, -1).map(c => c.id).sort(), [1, 2, 3])
   assert.equal(r.birds, 1)
   assert.ok(!a.rowed)
+})
+
+test('the compass cannot draw from an empty deck when all remaining cards were kept by rowers', () => {
+  const r = actions()
+  const [a, , , , , k] = r.players
+  a.face = [card('oars', 1), card('oars', 2)]
+  k.hand = [card('compass')]
+  for (const [i, p] of r.players.entries()) {
+    play(r, p, 'row')
+    assert.equal(r.options.length, 4)
+    play(r, p, 'steer', { mask: 15 })
+    if (p !== k) {
+      for (const oar of [...p.face]) play(r, p, 'give', { card: oar.id, target: r.players[i + 1].id })
+    }
+  }
+  assert.equal(r.options.length, 24)
+  assert.equal(r.nav.length, 0)
+  assert.ok(!legal(r, k, 'compass'))
+  assert.ok(!legal(r, k, 'nav', { card: 0 }))
+  play(r, k, 'nav', { card: 22 })
+  assert.equal(new Set(r.nav.map(c => c.id)).size, 24)
+  assert.equal(r.nav.at(-1).id, 22)
+  assert.equal(k.hand[0].kind, 'compass')
 })
 
 test('the private rowing choices pass to the pilot without exposing hand cards or relationships', () => {
@@ -338,18 +401,90 @@ test('overboard removes exposed items only, ring persists, chum also hurts the s
   assert.equal(c.hand.length + c.face.length, 0)
 })
 
+test('a ring may be fitted to an unconscious passenger on board, but ordinary gifts are forbidden', () => {
+  const r = actions()
+  const [a, b, c, m] = r.players
+  const ring = card('ring')
+  a.hand = [ring, card('cash')]
+  c.wounds = roles.C.size
+  m.wounds = roles.M.size + 1
+  assert.ok(!legal(r, a, 'give', { target: c.id }))
+  assert.ok(!legal(r, a, 'protect', { target: c.id, card: 'test-cash' }))
+  assert.ok(!legal(r, a, 'protect', { target: m.id }))
+  assert.ok(!legal(r, a, 'protect', { target: b.id }))
+  play(r, a, 'protect', { target: c.id, card: ring.id })
+  assert.equal(active(r), a)
+  assert.deepEqual(c.face, [ring])
+  sail(r, 1)
+  finish(r, 'over')
+  assert.equal(c.wounds, roles.C.size)
+  assert.ok(!c.lost)
+  assert.deepEqual(c.face, [ring])
+})
+
 test('a thrown ring can rescue a conscious passenger but not someone unconscious before the fall', () => {
   const r = actions()
   const [a, b, c] = r.players
   a.hand = [card('ring')]
   c.wounds = roles.C.size
   sail(r, 23)
+  assert.ok(!legal(r, a, 'protect', { target: c.id }))
   assert.ok(!legal(r, a, 'save', { target: c.id }))
   play(r, a, 'save', { card: a.hand[0].id, target: b.id })
   finish(r, 'over')
   assert.ok(c.lost)
   assert.equal(b.wounds, 0)
   assert.equal(b.face[0].kind, 'ring')
+})
+
+test('revealing a ring while falling resets confirmations and revealed water is usable during thirst', () => {
+  const r = actions()
+  const [a, b, c] = r.players
+  const ring = card('ring'), cash = card('cash'), water = card('water')
+  c.hand = [ring, cash]
+  a.hand = [water]
+  sail(r, 1)
+  play(r, a, 'done')
+  play(r, c, 'show', { card: ring.id })
+  assert.ok(legal(r, a, 'done'))
+  play(r, c, 'show', { card: cash.id })
+  finish(r, 'over')
+  assert.equal(c.wounds, 0)
+  assert.deepEqual(c.face, [ring])
+  assert.deepEqual(r.discard, [cash])
+  assert.equal(r.phase, 'thirst')
+  assert.equal(b.need, 1)
+  play(r, a, 'show', { card: water.id })
+  play(r, a, 'water', { card: water.id, target: b.id })
+  assert.equal(r.day, 2)
+  assert.equal(b.wounds, 0)
+  assert.deepEqual(r.discard, [cash, water])
+})
+
+test('both chum buckets stack once each and new hazards reopen overboard confirmations', () => {
+  for (const second of ['show', 'chum']) {
+    const r = actions()
+    const [a, b, c, , f] = r.players
+    const firstBucket = card('chum', 1), secondBucket = card('chum', 2)
+    a.face = [firstBucket, card('ring')]
+    b.hand = [secondBucket]
+    sail(r, 23)
+    assert.equal(r.chum, 1)
+    assert.deepEqual(r.discard, [firstBucket])
+    assert.ok(!legal(r, a, 'chum'))
+    play(r, c, 'done')
+    play(r, b, second, { card: secondBucket.id })
+    assert.equal(viewGame(r, c).chum, 2)
+    assert.ok(legal(r, c, 'done'))
+    assert.ok(!legal(r, b, 'chum'))
+    assert.deepEqual(r.discard, [firstBucket, secondBucket])
+    finish(r, 'over')
+    assert.equal(a.wounds, 2)
+    assert.equal(f.wounds, 2)
+    assert.equal(b.wounds, 3)
+    assert.equal(c.wounds, 3)
+    assert.equal(r.chum, 0)
+  }
 })
 
 test('rowing, fighting and a named thirst add independently, helpers may spend their own water', () => {

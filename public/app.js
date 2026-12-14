@@ -1,5 +1,5 @@
 import {roles,crew,items,awake,alive,strength,cardName,phaseTitle} from './data.js'
-import {guide} from './guide.js'
+import {guide, birdWord, extraThirst, navId} from './guide.js'
 import {picture} from './illustrations.js'
 const $ = id => document.getElementById(id)
 const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
@@ -29,6 +29,7 @@ function modal(title,html) {
   $('pane').innerHTML=`<h2 id="modal-title">${title}</h2>${html}`
   if(!$('modal').open)$('modal').showModal()
   $('modal').scrollTop=0
+  $('pane').scrollTop=0
 }
 function home(tab){
   mode=tab
@@ -168,17 +169,20 @@ function badge(p){
   if(state.over.includes(p.id))return '落水'
   if(state.fight?.attack.includes(p.id))return '进攻'
   if(state.fight?.defend.includes(p.id))return '防守'
-  return (p.rowed?'划':'')+(p.fought?'斗':'')
+  return ''
 }
 const names=ids=>ids.map(who).join('、')
 function seat(p){
   const b=badge(p)
   const extra=p.face.length?'<div class="seen">'+p.face.map(c=>'<span title="'+cardName(c)+'">'+art(c)+'</span>').join('')+'</div>':''
-  return button('player',face(p)+'<b>'+role(p).short+'</b><span class="guest">'+(isMe(p)?'我':esc(p.name))+'</span>'+
+  const marks=(p.fought?'<i class="port" title="今天打过斗">斗</i>':'')+
+    (p.rowed?'<i class="starboard" title="今天划过船">划</i>':'')
+  const side=state.fight?.attack.includes(p.id)?' attacking':state.fight?.defend.includes(p.id)?' defending':''
+  return button('player','<span class="portrait">'+face(p)+marks+'</span><b>'+role(p).short+'</b><span class="guest">'+(isMe(p)?'我':esc(p.name))+'</span>'+
     '<span class="hp">'+Math.max(0,role(p).size-p.wounds)+'/'+role(p).size+'</span>'+
     '<span class="meta">力 '+strength(p)+'　手 '+p.count+'</span>'+extra+
     (b?'<em>'+b+'</em>':'')+(isMe(p)?'<u>我</u>':''),p.id,
-    'passenger'+(state.active===p.id?' active':'')+(!awake(p)?' faint':'')+(isMe(p)?' self':''))
+    'passenger'+side+(state.active===p.id?' active':'')+(!awake(p)?' faint':'')+(isMe(p)?' self':''))
 }
 function waterline(){
   const s=state
@@ -191,20 +195,39 @@ function team(){
   return '<div class="direction"><span>船头 · 补给</span><span>点角色查看物资和伤势</span><span>掌舵 · 船尾</span></div><div id="crew">'+state.players.filter(p=>!p.lost).map(seat).join('')+'</div>'
 }
 const shortList=k=>k.length===6?'全员':k.split('').filter(c=>state.players.some(p=>p.role===c&&!p.lost)).map(c=>roles[c].short).join('、')||'无人'
-function birdWord(n){return n>0?'海鸟 +1':n<0?'海鸟 −1':'无海鸟'}
 function route(n,i){
   const row=state.phase==='row'
   const on=!!(mask&(1<<i))
-  const body='<b class="'+(n.bird<0?'bad':'')+'">'+picture('gull')+birdWord(n.bird)+'</b>'+
+  const icon=n.bird?picture('gull'):picture('boat')
+  const body='<b class="'+(n.bird<0?'bad':'')+'">'+icon+birdWord(n.bird)+'<i>'+navId(n)+'</i></b>'+
     '<span>落水　'+shortList(n.over)+'</span><span>口渴　'+shortList(n.thirst)+'</span>'+
-    '<small>'+([n.row?'划船':'',n.fight?'打斗':''].filter(Boolean).join('、')||'无')+'额外口渴</small>'+
+    '<small>'+extraThirst(n)+'额外口渴</small>'+
     '<strong>'+(row?(on?'✓ 留给船尾':'放回堆底'):'选择此航向')+'</strong>'
   return row?button('mask',body,i,'route'+(on?' kept':'')):turnButton(legal('nav').find(m=>m.card===n.id),body,'route')
 }
 function navLine(n){
-  return n?'<p class="navline">'+birdWord(n.bird)+'　落水 '+shortList(n.over)+'　口渴 '+shortList(n.thirst)+(n.row?'、划船者':'')+(n.fight?'、参战者':'')+'</p>':''
+  if(!n)return ''
+  const named=shortList(n.thirst)
+  const thirst=[named!=='无人'&&named,n.row&&'划船者',n.fight&&'参战者'].filter(Boolean).join('、')||'无人'
+  return '<p class="navline">航海 '+navId(n)+' · '+birdWord(n.bird)+'　落水 '+shortList(n.over)+'　口渴 '+thirst+'</p>'
 }
-const ask=()=>state.offer.card==='seat'?'换座':state.offer.card==='hidden'?'抢随机暗牌':'抢 '+cardName(get(state.offer.to).face.find(c=>c.id===state.offer.card))
+const ask=()=>state.offer.card==='seat'?'换座':state.offer.card==='hidden'?'抢随机暗牌':'抢 '+(state.offer.label||'指定明牌')
+function rowingHint(s,p){
+  if(!alive(p))return '角色已死亡，不能再行动。'
+  if(!awake(p))return '昏迷时不能划船。'
+  if(p.rowed)return '今天已划船。航海牌有船桨时，多渴 1 次。'
+  if(s.phase==='supply')return '分完补给，轮到你行动时就能划船，无需船桨。'
+  if(s.order.indexOf(p.id)<s.turn)return '今天的行动已结束，下次行动时可划船。'
+  if(s.phase==='respond'||s.phase==='fight'){
+    if(s.offer.from===p.id)return '你已选了'+(s.offer.card==='seat'?'换座':'抢劫')+'，今天不能再划船。'
+    return '等请求处理完，轮到你行动时可划船。'
+  }
+  return '等轮到你行动时可划船，无需船桨。'
+}
+function rowButton(){
+  const count=2+mine().face.filter(c=>c.kind==='oars').length
+  return action('row',picture('oars')+'划船 · 看 '+count+' 张','gold row-action')
+}
 function phase(){
   const s=state,p=mine(),turn=s.active===s.self,actor=s.active?who(s.active):''
   const rest=s.players.filter(q=>awake(q)&&!s.done.includes(q.id))
@@ -217,16 +240,18 @@ function phase(){
       break
     case 'action':
       title=turn?'轮到你行动':'轮到'+actor+'行动'
-      tip=turn?'选一项行动。点下方物资可以亮牌或交易。':'你可以点自己的物资亮牌或交给同伴。'
-      if(turn)ops=action('row','划船')+button('swap','换座')+button('mug','抢劫','','quiet',!can('mug'))+
+      tip=turn?(s.hand.some(c=>c.kind==='oars')?'可直接划船。先亮出手里的船桨，每支多看 1 张。':'每天选一项行动。无需船桨就能划船，查看航海牌。'):
+        awake(p)?'你可以点自己的物资亮牌或交给同伴。':'行动按今天开始时的座次进行。'
+      if(turn)ops=rowButton()+button('swap','换座')+button('mug','抢劫','','quiet',!can('mug'))+
         button('special','特殊行动','','quiet',!can('special'))+action('pass','休息','quiet')
       break
     case 'row':case 'navigate':{
       const row=s.phase==='row'
-      title=turn?(row?'决定每张牌的去向':'选择今天的航向'):actor+(row?'正在划船':'正在掌舵')
-      tip=turn?(row?'点选想留给船尾的牌。可以全留，也可以全放回。':'先结算海鸟，再处理落水和口渴。'):'航海牌只有作决定的人能看见。'
+      title=turn?(row?'划船 · 决定每张牌的去向':'选择今天的航向'):actor+(row?'正在划船':'正在掌舵')
+      tip=turn?(row?'点牌留给船尾，再点取消。未选的牌放回堆底。':'先结算海鸟，再处理落水和口渴。'):'航海牌只有作决定的人能看见。'
       if(turn){
-        if(s.options.length)body='<div class="routes">'+s.options.map(route).join('')+'</div>'
+        if(s.options.length>2)tip+=' 共 '+s.options.length+' 张，可左右滑动。'
+        if(s.options.length)body='<div class="routes" aria-label="航海牌">'+s.options.map(route).join('')+'</div>'
         if(row)ops=turnButton(legal('steer').find(m=>m.mask===mask),'完成划船 · 留 '+s.options.filter((_,i)=>mask&(1<<i)).length+' 张')
         else ops=action('compass','指南针 · 多看 1 张')+(!s.options.length?action('nav','直接翻牌','quiet'):'')
       }
@@ -247,7 +272,7 @@ function phase(){
     }
     case 'over':
       title=names(s.over)+' 落水'
-      tip=s.chum?'鲨鱼来袭！落水者额外受 1 伤。':'可使用救生圈或鱼饵桶。落水会失去救生圈以外的明牌。'
+      tip=s.chum?'鲨鱼来袭！每位落水者额外受 '+s.chum+' 伤，救生圈只能免去普通落水伤害。':'可使用救生圈或鱼饵桶。落水会失去救生圈以外的明牌。'
       body=navLine(s.current)
       ops=(can('save')?button('save','使用救生圈'):'')+action('chum','使用鱼饵桶','quiet')+action('done','确认落水结算')
       break
@@ -259,8 +284,9 @@ function phase(){
       break
   }
   if(!s.active&&rest.length)body+='<p class="waitingfor">待确认 · '+rest.map(q=>role(q).short).join('、')+'</p>'
-  if(!ops&&!body)body='<div class="waitingboat">'+picture('boat')+'</div>'
-  return '<section class="stage"><h2>'+title+'</h2><p>'+tip+'</p>'+body+(ops?'<div class="ops">'+ops+'</div>':'')+'</section>'
+  const hint=can('row')||(s.phase==='row'&&turn)?'':
+    '<div class="row-status"><button disabled>'+picture('oars')+'划船</button><span>'+rowingHint(s,p)+'</span></div>'
+  return '<section class="stage"><h2>'+title+'</h2><p>'+tip+'</p>'+body+(ops?'<div class="ops">'+ops+'</div>':'')+hint+'</section>'
 }
 function hand(){
   const p=mine(),s=state
@@ -298,9 +324,11 @@ function render(){
     (disconnected?button('claim','接任'):host()&&s.started&&!s.results&&s.players.some(p=>!p.online&&!p.auto)?button('trust','托管'):'')+
     button('messages','日志','','quiet mobile'+(s.log.some(l=>l.n>lastEvent&&l.who&&l.who!==mine().name)&&lastEvent?' unread':''))
   const pos=$('hand')?.scrollLeft||0
+  const routes=document.querySelector('.routes')?.scrollLeft||0
   $('board').innerHTML=!s.started?lobby():waterline()+(s.results?results():team()+phase()+hand())+
     '<button class="recent" data-do="messages">'+esc(s.log.at(-1)?.text||'')+'　›</button>'
   if($('hand'))$('hand').scrollLeft=pos
+  if(routes&&document.querySelector('.routes'))document.querySelector('.routes').scrollLeft=routes
   renderFeed()
 }
 function targetTitle(p){
@@ -327,7 +355,7 @@ function secrets(){
     [['love','爱慕','heart'],['hate','憎恨','hate']].map(([k,label,pic])=>{
       const t=s.players.find(q=>q.role===s[k])
       const self=isMe(t)
-      const hint=k==='love'?'存活可得 '+role(t).vp+' 分':self?'自己生死不计分，其他死者按体型计分':'死亡可得 '+role(t).size+' 分'
+      const hint=k==='love'?'存活可得 '+role(t).vp+' 分':self?'除自己和爱慕对象外，死者按体型计分':'死亡可得 '+role(t).size+' 分'
       return '<div class="relation">'+face(t)+'<div><b>'+label+' · '+role(t).name+(self?'（自己）':'')+'</b><small>'+hint+'</small></div>'+picture(pic)+'</div>'
     }).join('')+
     '<h3>'+role(mine()).name+' · 体型 '+role(mine()).size+' · 生存 '+role(mine()).vp+' 分</h3><p>'+role(mine()).skill+'</p>'+
@@ -343,10 +371,11 @@ function inspect(c,origin){
   let ops=''
   if(origin==='pool')ops=turnButton(sel('supply')[0],'留下这张补给','primary')
   else if(origin==='item'||myCard(c.id)){
-    for(const [op,label] of [['special','使用 · 消耗行动'],['water','分配淡水'],['save','抛出救生圈'],['chum','使用鱼饵桶'],['boost','打斗战力 +8'],['compass','增加航向'],['show','亮为明牌'],['give','交给同伴']]){
+    for(const [op,label] of [['special','使用 · 消耗行动'],['water','分配淡水'],['save','抛出救生圈'],['protect','给昏迷者戴上救生圈'],['chum','使用鱼饵桶'],['boost','打斗战力 +8'],['compass','增加航向'],['show','亮为明牌'],['give','交给同伴']]){
       if(!has(op))continue
       ops+=sel(op)[0].target?button('target',label,op+'-'+c.id,'primary'):turnButton(sel(op)[0],label,'primary')
     }
+    if(c.kind==='oars'&&!has('show')&&can('row'))ops+=rowButton()
     if(!ops)ops='<p class="foot">当前阶段没有适用的操作。</p>'
   }
   modal(cardName(c),'<div class="bigart">'+art(c)+'</div><p>'+spec.info+'</p>'+ops)
@@ -360,6 +389,10 @@ function rob(id){
     }).join(''))
 }
 document.addEventListener('click',async e=>{
+  const section=e.target.closest('#pane summary')
+  if(section)return requestAnimationFrame(()=>{
+    if(section.parentElement?.open)section.scrollIntoView({block:'start'})
+  })
   const b=e.target.closest('button[data-do]')
   if(!b||b.disabled||busy)return
   const {do:op,val}=b.dataset,s=state

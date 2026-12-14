@@ -1,6 +1,6 @@
 import {randomInt, randomBytes} from 'node:crypto'
 import {crew, roles, items, cardName, alive, awake, strength, affected} from './public/data.js'
-import {navigation} from './navigation.mjs'
+import {navigation} from './public/navigation.js'
 
 export function check(ok,message='无法进行这项操作',status=400){
   if(!ok) throw Object.assign(new Error(message),{status})
@@ -31,6 +31,14 @@ const take=(p,id)=>{
   check(false,'这张牌已经不在原位',409)
 }
 const discard=(r,p,id)=>r.discard.push(take(p,id))
+function transfer(p,t,c,expose=false){
+  const up=expose||p.face.includes(c)
+  take(p,c.id)
+  // Hidden cards must not be traceable between seats. Exposed ones stay up.
+  c.id=randomBytes(6).toString('hex')
+  if(up)t.face.push(c)
+  else t.hand.push(c)
+}
 function wounds(r,p,n){
   if(!n)return
   p.wounds+=n
@@ -48,7 +56,7 @@ export function setup(r){
   const pile=shuffle(Object.entries(items).flatMap(([kind,spec])=>
     Array.from({length:spec.count},(_,i)=>({id:randomBytes(6).toString('hex'),kind,...(kind==='painting'?{value:i===0?2:3}:{})}))))
   Object.assign(r,{started:true,birds:0,day:0,pile,discard:[],nav:shuffle([...navigation]),stack:[],
-    options:[],pool:[],over:[],current:null,previous:null,offer:null,fight:null,results:null})
+    options:[],pool:[],over:[],chum:0,current:null,previous:null,offer:null,fight:null,results:null})
   for(const [i,p] of r.players.entries()){
     Object.assign(p,{role:chosen[i],love:loves[i],hate:hates[i],wounds:0,face:[],hand:[r.pile.shift()],lost:false})
   }
@@ -60,7 +68,8 @@ export function score(r,p){
   const lover=byRole(r,p.love),enemy=byRole(r,p.hate)
   const survival=alive(p)&&enemy!==p?roles[p.role].vp:0
   const love=alive(lover)?roles[lover.role].vp:0
-  const hate=(enemy===p?r.players.filter(x=>x!==p):[enemy]).reduce((n,x)=>n+(!alive(x)?roles[x.role].size:0),0)
+  // The designer's scoring example excludes the loved one from self-hate.
+  const hate=(enemy===p?r.players.filter(x=>x!==p&&x!==lover):[enemy]).reduce((n,x)=>n+(!alive(x)?roles[x.role].size:0),0)
   const goods=p.lost?[]:cards(p)
   const count=k=>goods.filter(c=>c.kind===k).length
   const cash=count('cash')*(p.role==='C'?2:1)
@@ -105,23 +114,30 @@ function next(r){r.turn++;action(r)}
 function resolveNavigation(r,card){
   r.nav.push(...r.options.splice(0))
   r.current=card
-  log(r,'航海 '+card.id+' · '+(card.bird===1?'海鸟 +1':card.bird===-1?'海鸟 −1':'未见海鸟'))
+  log(r,'航海 '+String(card.id).padStart(2,'0')+' · '+(card.bird===1?'海鸟 +1':card.bird===-1?'海鸟 −1':'未见海鸟'))
   birds(r,card.bird)
   if(r.results)return
   r.ringThrown=false
   r.over=ids(affected(card.over,r.players))
-  r.chum=r.over.some(id=>has(find(r,id),'chum'))
+  r.chum=0
   const falling=r.over.map(id=>find(r,id))
   if(falling.length){
-    log(r,falling.map(name).join('、')+' 落水'+(r.chum?'，鱼饵引来了鲨鱼':''))
+    log(r,falling.map(name).join('、')+' 落水')
+    for(const p of falling)for(const c of p.face.filter(c=>c.kind==='chum'))chum(r,p,c.id)
     if(conscious(r).length){step(r,'over');return}
   }
   resolveOver(r)
 }
+function chum(r,p,id){
+  discard(r,p,id)
+  r.chum++
+  r.done=[]
+  log(r,name(p)+' 的鱼饵桶引来鲨鱼，所有落水者累计额外受 '+r.chum+' 伤')
+}
 function resolveOver(r){
   for(const id of r.over){
     const p=find(r,id),ring=has(p,'ring')
-    if(alive(p))wounds(r,p,Number(!ring && p.role!=='F')+Number(r.chum))
+    if(alive(p))wounds(r,p,Number(!ring && p.role!=='F')+r.chum)
     if(!awake(p)&&!ring)p.wounds=Math.max(p.wounds,roles[p.role].size+1)
     if(!alive(p)){
       r.discard.push(...p.face.splice(0),...p.hand.splice(0))
@@ -135,6 +151,7 @@ function resolveOver(r){
     }
   }
   r.over=[]
+  r.chum=0
   const c=r.current
   for(const p of r.players.filter(alive)){
     const amount=Number(c.thirst.includes(p.role))+Number(c.row&&p.rowed)+Number(c.fight&&p.fought)
@@ -161,11 +178,11 @@ function grant(r){
     ;[r.players[i],r.players[j]]=[b,a]
     log(r,name(a)+' 与 '+name(b)+' 交换了座位')
   }else{
-    const c=take(b,card==='hidden'?b.hand[randomInt(b.hand.length)].id:card)
-    c.id=randomBytes(6).toString('hex')
-    if(c.open)a.face.push(c)
-    else a.hand.push(c)
-    log(r,name(a)+' 从 '+name(b)+' 拿走了 '+(card==='hidden'?'一张暗牌':cardName(c)))
+    const c=card==='hidden'?(b.hand.length?b.hand[randomInt(b.hand.length)]:null):b.face.find(x=>x.id===card)
+    if(c){
+      transfer(b,a,c)
+      log(r,name(a)+' 从 '+name(b)+' 拿走了 '+(card==='hidden'?'一张暗牌':cardName(c)))
+    }else log(r,'被索要的物资已不在原处，'+name(a)+' 没有拿到牌')
   }
   next(r)
 }
@@ -186,6 +203,10 @@ function reveal(r,p,id){
   p.face.push(c)
   log(r,name(p)+' 亮出 '+cardName(c))
   if(r.phase==='fight'&&items[c.kind].power)r.done=[]
+  if(r.phase==='over'&&r.over.includes(p.id)){
+    if(c.kind==='chum')chum(r,p,c.id)
+    if(c.kind==='ring')r.done=[]
+  }
 }
 function special(r,p,b){
   const c=take(p,b.card)
@@ -219,18 +240,13 @@ export function moves(r,p){
   if(phase==='end'||!awake(p))return a
   const others=r.players.filter(t=>t!==p&&!t.lost)
   const usable=k=>hand.filter(c=>c.kind===k)
-  if(!['over','thirst'].includes(phase)){
-    for(const c of p.hand){
-      // A pending random demand must still have at least one hidden target.
-      if(r.offer?.to===p.id&&r.offer.card==='hidden'&&p.hand.length===1)continue
-      add('show',{card:c.id})
-    }
-  }
+  // Kid's hidden theft resolves immediately, with no opportunity to respond.
+  for(const c of p.hand)add('show',{card:c.id})
   if(phase==='supply'&&turn)for(const c of r.pool)add('supply',{card:c.id})
   if(['action','row','respond'].includes(phase)){
-    for(const c of hand)for(const t of others.filter(awake)){
-      if(r.offer?.to===p.id&&(c.id===r.offer.card||r.offer.card==='hidden'))continue
-      add('give',{card:c.id,target:t.id})
+    for(const c of hand)for(const t of others.filter(alive)){
+      if(awake(t))add('give',{card:c.id,target:t.id})
+      else if(c.kind==='ring')add('protect',{card:c.id,target:t.id})
     }
   }
   if(phase==='action'&&turn){
@@ -253,19 +269,18 @@ export function moves(r,p){
   if(phase==='navigate'&&turn){
     for(const c of r.options)add('nav',{card:c.id})
     if(!r.options.length)add('nav',{card:0})
-    if(!r.compass)for(const c of usable('compass'))add('compass',{card:c.id})
+    if(!r.compass&&r.nav.length)for(const c of usable('compass'))add('compass',{card:c.id})
   }
   if(phase==='fight'){
     const f=r.fight
     if(!f.attack.includes(p.id)&&!f.defend.includes(p.id)){add('attack');add('defend')}
-    else for(const c of usable('flare'))if(r.offer.card!==c.id&&
-      !(p.id===r.offer.to&&r.offer.card==='hidden'&&p.hand.length===1&&p.hand.includes(c)))add('boost',{card:c.id})
+    else for(const c of usable('flare'))add('boost',{card:c.id})
   }
   if(phase==='over'){
     if(!r.ringThrown)for(const c of usable('ring')){
       for(const id of r.over)if(awake(find(r,id))&&!(id===p.id&&p.face.includes(c)))add('save',{card:c.id,target:id})
     }
-    if(!r.chum)for(const c of usable('chum'))add('chum',{card:c.id})
+    for(const c of usable('chum'))add('chum',{card:c.id})
   }
   if(phase==='thirst'){
     for(const c of usable('water'))for(const t of r.players)if(t.need)add('water',{card:c.id,target:t.id})
@@ -286,12 +301,11 @@ export function move(r,p,cmd){
       break
     }
     case 'show':reveal(r,p,b.card);break
-    case 'give':{
-      const c=take(p,b.card)
-      c.id=randomBytes(6).toString('hex')
-      if(c.open)t.face.push(c)
-      else t.hand.push(c)
-      log(r,name(p)+' 递给 '+name(t)+' 一张物资')
+    case 'protect':case 'give':{
+      const c=cards(p).find(c=>c.id===b.card)
+      const open=p.face.includes(c)||b.op==='protect'
+      transfer(p,t,c,open)
+      log(r,name(p)+' 递给 '+name(t)+' '+(open?cardName(c):'一张暗牌'))
       break
     }
     case 'pass':log(r,name(p)+' 休息');next(r);break
@@ -311,6 +325,7 @@ export function move(r,p,cmd){
     case 'special':special(r,p,b);break
     case 'swap':case 'mug':{
       r.offer={from:p.id,to:t.id,card:b.card||'seat'}
+      if(b.card&&b.card!=='hidden')r.offer.label=cardName(t.face.find(c=>c.id===b.card))
       const ask=b.op==='swap'?'交换座位':'索要'+(b.card==='hidden'?'随机暗牌':cardName(t.face.find(c=>c.id===b.card)))
       log(r,name(p)+' 向 '+name(t)+' 提出'+ask)
       if(!awake(t)||(p.role==='K'&&b.card==='hidden'))grant(r)
@@ -349,12 +364,7 @@ export function move(r,p,cmd){
       log(r,name(p)+' 为 '+name(t)+' 使用救生圈')
       r.done=[]
       break
-    case 'chum':
-      discard(r,p,b.card)
-      r.chum=true
-      r.done=[]
-      log(r,name(p)+' 使用了鱼饵桶，所有落水者额外受 1 伤')
-      break
+    case 'chum':chum(r,p,b.card);break
     case 'water':
       discard(r,p,b.card)
       t.need--

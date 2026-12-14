@@ -4,7 +4,7 @@ import { request, rooms, TTL } from './table.mjs'
 
 const files = new Map(Object.entries({
   '/':'text/html', '/style.css':'text/css', '/app.js':'text/javascript','/data.js':'text/javascript',
-  '/guide.js':'text/javascript','/illustrations.js':'text/javascript','/cast.webp':'image/webp',
+  '/navigation.js':'text/javascript', '/guide.js':'text/javascript','/illustrations.js':'text/javascript','/cast.webp':'image/webp',
   '/mark.svg':'image/svg+xml','/compass.svg':'image/svg+xml',
   '/sea.webp':'image/webp','/supplies.webp':'image/webp','/portraits.webp':'image/webp'
 }).map(([url,type])=>[url,{type,bytes:readFileSync(new URL('./public'+(url==='/'?'/index.html':url),import.meta.url))}]))
@@ -26,7 +26,7 @@ const app=createServer(async (req,res)=>{
   const url=req.url.split('?')[0]
   const json=(data,n=200)=>res.writeHead(n,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(data))
   if(['HEAD','GET'].includes(req.method)){
-    if(url==='/health') return json({ok:true,service:'lifeboat',version:1})
+    if(url==='/health') return json({ok:true,service:'lifeboat',version:2})
     const file=files.get(url)
     if(file?.type.startsWith('image/'))res.setHeader('Cache-Control','public, max-age=3600')
     if(file) return res.writeHead(200,{'Content-Type':file.type.startsWith('text/')?file.type+'; charset=utf-8':file.type}).end(file.bytes)

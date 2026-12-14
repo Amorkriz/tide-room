@@ -28,7 +28,7 @@ export function choose(s) {
   const mine = m => own.find(c => c.id === m.card)
   const count = kind => own.filter(c => c.kind === kind).length
   const loves = p => p && p.role === s.love
-  const hates = p => p && p !== me && (s.hate === me.role || p.role === s.hate)
+  const hates = p => p && p !== me && (s.hate === me.role ? !loves(p) : p.role === s.hate)
   const friend = p => p === me || loves(p)
   const danger = remaining(me) <= 1
   const potential = strength(me) + s.hand.reduce((n, c) => n + power(c), 0)
@@ -55,6 +55,8 @@ export function choose(s) {
     if (!n) return 0
     if (n.bird > 0 && s.birds >= 3) return 100
     let value = 11 * n.bird - 1
+    const chum = s.players.filter(p => !p.lost && n.over.includes(p.role))
+      .reduce((total, p) => total + p.face.filter(c => c.kind === 'chum').length, 0)
     for (const p of s.players) {
       if (!alive(p)) continue
       const owned = p === me ? own : p.face
@@ -66,7 +68,7 @@ export function choose(s) {
       const water = owned.filter(c => c.kind === 'water' && (!wet || !p.face.includes(c))).length
       const harm = Math.max(0, need - water - Number(shade && !wet)) +
         Number(wet && !ring && (p.role !== 'F' || !awake(p))) +
-        Number(wet && p.face.some(c => c.kind === 'chum'))
+        (wet ? chum : 0)
       const risk = harm + (harm && harm >= remaining(p) ? 4 : 0) +
         (wet && p.face.some(c => c.kind !== 'ring') ? 0.7 : 0)
       value += risk * (p === me ? -2.4 : loves(p) ? -1.7 : hates(p) ? 0.8 : 0)
@@ -90,6 +92,7 @@ export function choose(s) {
       return best(moves, m => {
         const c = mine(m), p = seat(m.target)
         switch (m.op) {
+          case 'protect': return loves(p) && !danger ? 17 : -1
           case 'pass': return danger && low && routes ? 6 : 0
           case 'row': return 7 + count('oars') + (s.birds >= 3 ? 4 : 0) - 2 * routes - (danger && low ? 4 : 0)
           case 'show':
