@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 174">
+  <defs>
+    <linearGradient id="ocean" x2=".35" y2="1">
+      <stop stop-color="#0b384f"/><stop offset=".45" stop-color="#205668"/><stop offset="1" stop-color="#0a3047"/>
+    </linearGradient>
+    <path id="ray" d="M60 87 52 79 60 42 68 79Z"/>
+    <g id="point">
+      <use xlink:href="#ray" fill="#ffdf98"/>
+      <path d="M60 87 60 42 68 79Z" fill="#bd7639" stroke="none"/>
+    </g>
+    <g id="half">
+      <path d="M9 30V18Q18 18 18 9H102Q102 18 111 18V30M9 36V87M111 36V87" fill="none"/>
+      <path d="M60 13 64 18 60 23 56 18Z M7 33l2-2 2 2-2 2ZM109 33l2-2 2 2-2 2Z" fill="#ecc57b"/>
+      <path d="M18 24Q37 33 53 19M67 19Q83 33 102 24M16 38Q32 29 45 38T74 38 104 38M15 46Q32 37 45 46M75 46Q89 37 105 46M14 55Q25 48 33 51M87 51Q95 48 106 55" fill="none" opacity=".65"/>
+    </g>
+  </defs>
+  <path fill="url(#ocean)" d="M0 0h120v174H0Z"/>
+  <g stroke="#f4d292" stroke-width="1.6">
+    <rect x="4" y="4" width="112" height="166" rx="7" fill="none"/>
+    <use xlink:href="#half"/><use xlink:href="#half" transform="rotate(180 60 87)"/>
+    <circle cx="60" cy="87" r="37" fill="#10374e"/>
+    <circle cx="60" cy="87" r="32" fill="none" stroke-width="4" stroke-dasharray="1.3 4.98"/>
+    <circle cx="60" cy="87" r="27" fill="none" stroke-width="1"/>
+    <path d="M35 62 60 75 85 62 72 87 85 112 60 99 35 112 48 87Z" fill="#65a7a2"/>
+    <use xlink:href="#point"/><use xlink:href="#point" transform="rotate(90 60 87)"/>
+    <use xlink:href="#point" transform="rotate(180 60 87)"/><use xlink:href="#point" transform="rotate(270 60 87)"/>
+    <circle cx="60" cy="87" r="6.5" fill="#bf502c"/>
+    <circle cx="60" cy="87" r="2" fill="#ffecba"/>
+  </g>
+</svg>

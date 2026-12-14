@@ -1,15 +1,8 @@
 import { illustration, skiff } from './art.js'
 const $ = id => document.getElementById(id)
 const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
-const icons = [
-  ['帆船','M12 3v12M10 5 4 15h6M15 8l5 7h-5M2 18h20l-3 3H6Z'],
-  ['日出','M2 16h20M6 16a6 6 0 0 1 12 0M12 3v3M4 6l2 2M20 6l-2 2M6 20h12'],
-  ['鲸鱼','M3 13c3-5 9-5 13 0 2 1 4-2 4-2v4a7 6 0 0 1-7 5C5 20 3 17 3 13ZM8 13v.5M12 6Q12 2 9 3M12 6Q13 3 15 4M20 11l-2-3M20 11l2-3'],
-  ['船锚','M15 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM12 8v13M7 11h10M3 14q1 7 9 7t9-7M3 14l3 2M21 14l-3 2'],
-  ['海星','M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z'],
-  ['海浪','M2 15c3 0 4-11 12-11 4 0 6 3 6 6-5-4-10 4-3 5h5M2 19q3 3 7 0 3 3 7 0 3 3 6 0']
-]
-const icon = i => `<span class="avatar av${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[i][1]}"/></svg></span>`
+const icons = ['红领巾','红毛线帽','银色卷发','红发笑脸','黄色头巾','蓝外套']
+const icon = i => `<span class="avatar tile tile${i}" aria-hidden="true"></span>`
 const button = (op, label, value='', cls='quiet', off=false) =>
   `<button type="button" class="${cls}" data-do="${op}" data-val="${value}" ${off?'disabled':''}>${label}</button>`
 const storage = {
@@ -40,7 +33,7 @@ function home(tab){
   $('code').required=mode==='join'
   $('submit').innerHTML=(mode==='join'?'加入房间':'创建房间')+' <span>→</span>'
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.do===tab))
-  $('avatars').innerHTML=icons.map(([name],i)=>`<button type="button" data-do="icon" data-val="${i}" aria-label="${name}" aria-pressed="${currentIcon===i}">${icon(i)}</button>`).join('')
+  $('avatars').innerHTML=icons.map((name,i)=>`<button type="button" data-do="icon" data-val="${i}" aria-label="${name}" aria-pressed="${currentIcon===i}">${icon(i)}</button>`).join('')
 }
 function reset(){
   if(state) storage.set(state.code,'')
@@ -78,7 +71,7 @@ function renderBoard(){
   prevBoard=hash
   const cards=s.table.map(c=>card(c,true)).join('')
   $('felt').innerHTML=s.started?`<div class="pile">
-    <button class="back" data-do="draw" aria-label="从牌堆摸牌" ${s.remaining?'':'disabled'}>✦</button><span>余 ${s.remaining} 张</span>
+    <button class="back" data-do="draw" aria-label="从牌堆摸牌" ${s.remaining?'':'disabled'}></button><span>余 ${s.remaining} 张</span>
     ${button('recycle',`弃 ${s.discarded} 张`,'','recycle',!s.discarded||!amHost())}</div>
     <div class="commons">
     <div class="row"><span>${s.preview?"物资样张":"公共区"} · ${s.table.length}</span>${button('sweep','清桌','','quiet',!s.table.length)}</div>
@@ -90,7 +83,8 @@ function renderHand(){
   const s=state
   if(!s.hand.find(c=>c.id===selected))selected=null
   const hash=JSON.stringify([s.started,s.hand,selected])
-  $('score').innerHTML=s.started?`<div>我的手牌 <small>${s.hand.length} 张</small></div><div class="step">${button('minus','−')}<span>${mine().points} 分</span>${button('plus','＋')}</div>`:''
+  const zoom=s.preview&&selected?button('zoom','放大',selected,'zoom'):''
+  $('score').innerHTML=s.started?`<div>我的手牌 <small>${s.hand.length} 张</small>${zoom}</div><div class="step">${button('minus','−')}<span>${mine().points} 分</span>${button('plus','＋')}</div>`:''
   if(prevHand!==hash){
     const x=$('hand').scrollLeft
     const atEnd=x+$('hand').clientWidth>=$('hand').scrollWidth-8
@@ -190,7 +184,7 @@ function guide(){
   modal('操作指南',`<p>这是海难求生主题的联机界面预览。样张只展示插画和交互，不包含角色技能、自动结算或胜负判定。</p>
     <h3>01　邀请入座</h3><p>创建房间后，点房间码复制链接给朋友。请只分享给同桌玩家。手机上点「消息」打开聊天。</p>
     <h3>02　手动发牌</h3><p>房主可展示海上物资插画，或每行输入一张自备文字卡。重新发牌会清空牌面、分数和手牌。中途加入可自行摸牌。</p>
-    <h3>03　选牌操作</h3><p>左右滑动浏览手牌，点选后可以公开出牌、私递给指定玩家或暗弃。点桌面明牌可拿回手中。清桌会把明牌移入弃牌堆，房主可点弃牌数洗回。</p>
+    <h3>03　选牌操作</h3><p>左右滑动浏览手牌，点选后可放大查看插画、公开出牌、私递给指定玩家或暗弃。点桌面明牌可拿回手中。清桌会把明牌移入弃牌堆，房主可点弃牌数洗回。</p>
     <h3>04　计分与续桌</h3><p>点 ± 调自己的分数。点头像移动行动标记，标记只作提示。刷新页面保留座位。离桌会弃掉手牌。房间 6 小时无操作或服务重启后清除。</p>`)
 }
 function setup(){
@@ -235,7 +229,7 @@ document.addEventListener('click',async e=>{
       return
     case 'player':{
       const p=s.players.find(p=>p.id===val)
-      if(p)modal(esc(p.name),`<p>${p.id===s.host?'房主':'玩家'} · ${p.online?'在线':'暂离'} · ${p.count} 张手牌 · ${p.points} 分</p>`+
+      if(p)modal(esc(p.name),icon(p.avatar)+`<p>${p.id===s.host?'房主':'玩家'} · ${p.online?'在线':'暂离'} · ${p.count} 张手牌 · ${p.points} 分</p>`+
         (s.started?button('mark','移交行动标记',p.id,'primary'):'')+
         (amHost()&&p.id!==s.self?button('delegate','转让房主',p.id,'demo'):''))
       return
@@ -244,9 +238,14 @@ document.addEventListener('click',async e=>{
     case 'transfer':
       return modal('私递给谁？','<p>只有收到牌的玩家能看到牌面。</p>'+s.players.filter(p=>p.id!==s.self).map(p=>button('give',icon(p.avatar)+esc(p.name),p.id,'recipient')).join(''))
     case 'pass':return act('mark',{target:s.players[(s.players.findIndex(p=>p.id===s.active)+1)%s.players.length].id})
+    case 'zoom':{
+      const c=s.hand.find(c=>c.id===val)
+      if(c&&s.preview)modal(esc(c.label),illustration(c.label)+'<p>只有你能看到这张手牌。</p>')
+      return
+    }
     case 'detail':{
       const c=s.table.find(c=>c.id===val)
-      if(c)modal(esc(c.label),`<p>${esc(c.by)} 打出的明牌</p>`+button('pick','收入我的手牌',val,'primary'))
+      if(c)modal(esc(c.label),(s.preview?illustration(c.label):'')+`<p>${esc(c.by)} 打出的明牌</p>`+button('pick','收入我的手牌',val,'primary'))
       return
     }
     case 'pick':return act(op,{card:val})

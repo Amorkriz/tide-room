@@ -4,7 +4,8 @@ import { request, rooms, TTL } from './table.mjs'
 
 const files = new Map(Object.entries({
   '/':'text/html', '/style.css':'text/css', '/app.js':'text/javascript','/art.js':'text/javascript',
-  '/coast.svg':'image/svg+xml','/mark.svg':'image/svg+xml'
+  '/mark.svg':'image/svg+xml','/compass.svg':'image/svg+xml',
+  '/sea.webp':'image/webp','/supplies.webp':'image/webp','/portraits.webp':'image/webp'
 }).map(([url,type])=>[url,{type,bytes:readFileSync(new URL('./public'+(url==='/'?'/index.html':url),import.meta.url))}]))
 const rates = new Map()
 setInterval(()=>{
@@ -26,7 +27,7 @@ const app=createServer(async (req,res)=>{
   if(['HEAD','GET'].includes(req.method)){
     if(url==='/health') return json({ok:true,service:'tide-room'})
     const file=files.get(url)
-    if(file) return res.writeHead(200,{'Content-Type':file.type+'; charset=utf-8'}).end(file.bytes)
+    if(file) return res.writeHead(200,{'Content-Type':file.type.startsWith('text/')?file.type+'; charset=utf-8':file.type}).end(file.bytes)
   }
   if(url!=='/api'||req.method!=='POST') return json({error:'无此路径'},404)
   try {
