@@ -1,6 +1,8 @@
 import {roles,crew,items,awake,alive,strength,cardName,phaseTitle} from './data.js'
 import {guide, birdWord, extraThirst, navId} from './guide.js'
 import {picture} from './illustrations.js'
+import {installEffects} from './effects.js'
+import {vignette} from './voyage.js'
 const $ = id => document.getElementById(id)
 const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
 const icons = ['红领巾','红毛线帽','银色卷发','红发笑脸','黄色头巾','蓝外套']
@@ -11,6 +13,7 @@ const storage = {
   set(k,v) { try {localStorage.setItem('boat:'+k,v)} catch {} },
   get(k) { try {return localStorage.getItem('boat:'+k)||''} catch {return ''} }
 }
+const effects=installEffects(storage,toast)
 let state, seatToken='', mask=0, mode, busy=false, syncing=false
 let currentIcon = Number(storage.get('icon')) || 0
 let lastEvent=0, timeout
@@ -89,11 +92,13 @@ async function act(op, extra={}){
       history.replaceState(null,'','#'+result.state.code)
     }
     $('signal').textContent='已连接'
+    $('signal').removeAttribute('data-offline')
     if(result.state && (!state || state.rev<=result.state.rev)){
       if(state?.phase!==result.state.phase||state?.day!==result.state.day)mask=0
       if(state && state.step!==result.state.step && $('modal').open && !$('pane').querySelector('details'))$('modal').close()
+      const previous=state
       state=result.state
-      render()
+      effects.renderChange(previous,state,op,extra.move,render)
     }else if(result.online && state && state.players.some(p=>p.online!==result.online.includes(p.id))){
       state.players.forEach(p=>p.online=result.online.includes(p.id))
       render()
@@ -102,7 +107,10 @@ async function act(op, extra={}){
     return true
   }catch(err){
     if(!sync)toast('连接失败，请检查网络后重试')
-    if(before)$('signal').textContent='重连中'
+    if(before){
+      $('signal').textContent='重连中'
+      $('signal').setAttribute('data-offline','')
+    }
     console.error(err)
   }finally{
     if(sync)syncing=false
@@ -125,7 +133,7 @@ function resume(code){
   home('join')
   act('sync',{code})
 }
-$('entry').onsubmit=e=>{e.preventDefault();enter()}
+$('entry').onsubmit=e=>{e.preventDefault();effects.gesture('enter');enter()}
 $('chat').onsubmit=async e=>{
   e.preventDefault()
   const text=$('message').value.trim()
@@ -203,7 +211,22 @@ function route(n,i){
     '<span>落水　'+shortList(n.over)+'</span><span>口渴　'+shortList(n.thirst)+'</span>'+
     '<small>'+extraThirst(n)+'额外口渴</small>'+
     '<strong>'+(row?(on?'✓ 留给船尾':'放回堆底'):'选择此航向')+'</strong>'
-  return row?button('mask',body,i,'route'+(on?' kept':'')):turnButton(legal('nav').find(m=>m.card===n.id),body,'route')
+  if(!row)return turnButton(legal('nav').find(m=>m.card===n.id),body,'route')
+  return '<button type="button" class="route'+(on?' kept':'')+'" data-do="mask" data-val="'+i+'" aria-pressed="'+on+'">'+body+'</button>'
+}
+function steerLabel(){
+  return '完成划船 · 留 '+state.options.filter((_,i)=>mask&(1<<i)).length+' 张'
+}
+function chooseRoute(card,i){
+  mask^=1<<i
+  const keep=!!(mask&(1<<i))
+  card.classList.toggle('kept',keep)
+  card.setAttribute('aria-pressed',String(keep))
+  card.querySelector('strong').textContent=keep?'✓ 留给船尾':'放回堆底'
+  const submit=document.querySelector('.ops .steer')
+  submit.dataset.val=state.moves.findIndex(m=>m.op==='steer'&&m.mask===mask)
+  submit.textContent=steerLabel()
+  effects.pick(card,keep)
 }
 function navLine(n){
   if(!n)return ''
@@ -252,7 +275,7 @@ function phase(){
       if(turn){
         if(s.options.length>2)tip+=' 共 '+s.options.length+' 张，可左右滑动。'
         if(s.options.length)body='<div class="routes" aria-label="航海牌">'+s.options.map(route).join('')+'</div>'
-        if(row)ops=turnButton(legal('steer').find(m=>m.mask===mask),'完成划船 · 留 '+s.options.filter((_,i)=>mask&(1<<i)).length+' 张')
+        if(row)ops=turnButton(legal('steer').find(m=>m.mask===mask),steerLabel(),'gold steer')
         else ops=action('compass','指南针 · 多看 1 张')+(!s.options.length?action('nav','直接翻牌','quiet'):'')
       }
       break
@@ -286,7 +309,7 @@ function phase(){
   if(!s.active&&rest.length)body+='<p class="waitingfor">待确认 · '+rest.map(q=>role(q).short).join('、')+'</p>'
   const hint=can('row')||(s.phase==='row'&&turn)?'':
     '<div class="row-status"><button disabled>'+picture('oars')+'划船</button><span>'+rowingHint(s,p)+'</span></div>'
-  return '<section class="stage"><h2>'+title+'</h2><p>'+tip+'</p>'+body+(ops?'<div class="ops">'+ops+'</div>':'')+hint+'</section>'
+  return '<section class="stage">'+vignette(s.phase)+'<h2>'+title+'</h2><p>'+tip+'</p>'+body+(ops?'<div class="ops">'+ops+'</div>':'')+hint+'</section>'
 }
 function hand(){
   const p=mine(),s=state
@@ -297,7 +320,7 @@ function hand(){
 }
 function results(){
   const s=state,top=s.results[0].total
-  return '<section class="stage final"><div class="eyebrow">第 '+s.day+' 天　·　四只海鸟</div><h2>救生艇靠岸</h2><p>'+
+  return '<section class="stage final">'+vignette('end')+'<div class="eyebrow">第 '+s.day+' 天　·　四只海鸟</div><h2>救生艇靠岸</h2><p>'+
     s.results.filter(x=>x.total===top).map(x=>esc(get(x.id).name)).join('、')+' 以 '+top+' 分获胜</p>'+
     '<div class="scores">'+s.results.map(x=>{
       const p=get(x.id)
@@ -396,6 +419,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-do]')
   if(!b||b.disabled||busy)return
   const {do:op,val}=b.dataset,s=state
+  effects.gesture(op)
   switch(op){
     case 'icon':currentIcon=Number(val);return home(mode)
     case 'create':case 'join':return home(op)
@@ -421,7 +445,7 @@ document.addEventListener('click',async e=>{
     case 'public':return inspect(s.players.flatMap(p=>p.face).find(c=>c.id===val),op)
     case 'item':return inspect(myCard(val),op)
     case 'move':return play(s.moves[Number(val)])
-    case 'mask':mask^=1<<Number(val);return render()
+    case 'mask':return chooseRoute(b,Number(val))
     case 'swap':return modal('选择换座对象','<p>今天的行动顺序不变。掌舵人按交换后的座位确定。</p>'+targets(op))
     case 'mug':return modal('选择抢劫对象',s.players.filter(p=>legal(op).some(m=>m.target===p.id)).map(p=>button('rob',targetTitle(p),p.id,'pick')).join(''))
     case 'rob':return rob(val)

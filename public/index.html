@@ -9,12 +9,30 @@
   <link rel="preload" as="image" href="sea.webp" fetchpriority="high">
   <link rel="preload" as="image" href="cast.webp">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="motion.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
+<div class="coast" aria-hidden="true">
+  <div class="vista">
+    <i class="lighthouse"></i><i class="lantern"></i>
+    <svg class="glider" viewBox="0 0 42 14" fill="#112535">
+      <path d="M21 12Q9 2 0 3Q10 0 22 9Z"/>
+      <path d="M20 9Q31 0 42 2Q30 3 21 12Z"/>
+    </svg>
+  </div>
+</div>
 <header>
   <div class="brand"><img src="mark.svg" alt="">怒海求生 <small>LIFEBOAT</small></div>
-  <nav><span id="signal"></span><button data-do="help" class="quiet"><b>?</b> 游戏规则</button><button data-do="exit" class="quiet" id="leave" hidden>离桌</button></nav>
+  <nav><span id="signal"></span>
+    <button type="button" id="sound" class="quiet" aria-label="游戏音效" aria-pressed="true" title="关闭音效">
+      <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>
+        <path class="audible" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+        <path class="silent" d="m16 10 5 5m0-5-5 5"/>
+      </svg><span>音效</span>
+    </button>
+    <button data-do="help" class="quiet"><b>?</b> 游戏规则</button><button data-do="exit" class="quiet" id="leave" hidden>离桌</button></nav>
 </header>
 <main id="home">
   <div class="headline">
