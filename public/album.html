@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#092839">
+  <title>随船画册 · 怒海求生</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="preload" href="passengers.webp" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="album.css">
+  <script src="album.js" defer></script>
+</head>
+<body>
+  <header>
+    <a href="./" class="brand"><img src="mark.svg" alt="">怒海求生 <small>LIFEBOAT</small></a>
+    <a href="./" class="back"><span aria-hidden="true">←</span> 回到游戏</a>
+  </header>
+  <main>
+    <figure>
+      <div id="print" class="art doctor" role="img" aria-label="船医"></div>
+      <figcaption>
+        <button id="prev" aria-label="上一张">←</button>
+        <div aria-live="polite" aria-atomic="true"><strong id="label">船医</strong><small id="position">01 / 06</small></div>
+        <button id="next" aria-label="下一张">→</button>
+      </figcaption>
+    </figure>
+    <section>
+      <div class="kicker"><i></i> 新绘插画 <span>✦</span> 旅人与物资</div>
+      <h1>随船画册</h1>
+      <nav aria-label="选择插画">
+        <button aria-label="船医" aria-pressed="true"><span class="art doctor"></span></button>
+        <button aria-label="女旅客" aria-pressed="false"><span class="art traveller"></span></button>
+        <button aria-label="皮革出诊包" aria-pressed="false"><span class="art bag"></span></button>
+        <button aria-label="船用罐头" aria-pressed="false"><span class="art tin"></span></button>
+        <button aria-label="蜡封酒瓶" aria-pressed="false"><span class="art bottle"></span></button>
+        <button aria-label="搪瓷杯" aria-pressed="false"><span class="art mug"></span></button>
+      </nav>
+      <p>扩展插画预览 · 游戏当前开放 4 至 6 人基础版</p>
+    </section>
+  </main>
+</body>
+</html>

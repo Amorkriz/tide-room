@@ -7,6 +7,7 @@ const files = new Map(Object.entries({
   '/receipts.js':'text/javascript',
   '/motion.css':'text/css', '/effects.js':'text/javascript', '/sound.js':'text/javascript', '/voyage.js':'text/javascript',
   '/navigation.js':'text/javascript', '/guide.js':'text/javascript','/illustrations.js':'text/javascript','/cast.webp':'image/webp',
+  '/album.html':'text/html','/album.css':'text/css','/album.js':'text/javascript','/passengers.webp':'image/webp',
   '/mark.svg':'image/svg+xml','/compass.svg':'image/svg+xml',
   '/sea.webp':'image/webp','/supplies.webp':'image/webp','/portraits.webp':'image/webp'
 }).map(([url,type])=>[url,{type,bytes:readFileSync(new URL('./public'+(url==='/'?'/index.html':url),import.meta.url))}]))

@@ -14,7 +14,7 @@ test('card illustrations work as inline SVG without external resources', () => {
 })
 
 test('the scene and all atlases are WebP, each atlas contains six square cells', () => {
-  for (const name of ['sea', 'cast', 'portraits', 'supplies']) {
+  for (const name of ['sea', 'cast', 'portraits', 'supplies', 'passengers']) {
     const file = readFileSync(new URL('../public/' + name + '.webp', import.meta.url))
     assert.equal(file.toString('ascii', 8, 12), 'WEBP')
     if (name === 'sea') continue
