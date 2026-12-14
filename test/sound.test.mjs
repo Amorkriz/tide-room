@@ -57,12 +57,12 @@ test('audio is gesture-gated, reuses buffers, limits polyphony and silences the 
   assert.equal(ctx.voices[4].stopped, true)
 })
 
-test('all 13 cues are audible, bounded, and start and end at silence', t => {
+test('all 14 cues are audible, bounded, and start and end at silence', t => {
   let ctx
   mockAudio(t, class extends Audio { constructor() { super(); ctx = this } })
   const sound = createSound()
   sound.unlock()
-  for (const cue of 'tap deal flip pick turn row fight hit splash water gull rescue bell'.split(' ')) {
+  for (const cue of 'tap deal flip pick turn row fight hit splash water gull rescue bell wine'.split(' ')) {
     const count = ctx.voices.length
     sound.play(cue)
     assert.equal(ctx.voices.length, count + 1, cue)

@@ -31,13 +31,39 @@ export function choose(s) {
   const hates = p => p && p !== me && (s.hate === me.role ? !loves(p) : p.role === s.hate)
   const friend = p => p === me || loves(p)
   const danger = remaining(me) <= 1
-  const potential = strength(me) + s.hand.reduce((n, c) => n + power(c), 0)
+  const wine = !me.drank && first('drink')
+  const covered = count('water') || me.face.some(c => c.kind === 'parasol' && c.open)
+  const reserve = s.hand.reduce((n, c) => n + power(c), 0)
+  const potential = strength(me) + reserve + (wine && (!danger || covered) ? 3 : 0)
+
+  // The whole boat is healed. Helping an injured rival can outweigh a
+  // small gain, while waking a loved one is worth risking an objection.
+  function recovery() {
+    return s.players.reduce((value, p) => {
+      if (!alive(p) || !p.wounds) return value
+      if (friend(p)) return value + (!awake(p) ? 22 : remaining(p) <= 1 ? 19 : p === me ? 13 : 10)
+      if (hates(p)) return value - (awake(p) ? 3 : 7)
+      return value
+    }, 0)
+  }
+
+  function deficit() {
+    const {attack, defend, a, d} = s.fight
+    if (attack.includes(me.id)) return d + 1 - a
+    if (defend.includes(me.id)) return a - d
+    return 0
+  }
 
   function worth(c) {
     switch (c?.kind) {
       case 'water': return count('water') ? 6 - count('water') : danger ? 13 : 9
       case 'parasol': return !count('parasol') && s.birds < 3 ? 11 : 2
-      case 'medical': return me.wounds || s.players.some(p => loves(p) && alive(p) && !awake(p)) ? 10 : 6
+      case 'medical':
+        if (me.role === 'D' && !count('medical')) return 14
+        return me.wounds || s.players.some(p => loves(p) && alive(p) && !awake(p)) ? 10 : 6
+      case 'wine': return count('wine') ? 1 : covered ? 9 : danger ? 3 : 7
+      case 'cannibal':
+        return s.players.some(p => !p.lost && !alive(p)) && recovery() > 0 ? 12 : 2
       case 'ring': return me.role === 'F' || count('ring') ? 3 : danger ? 12 : 8
       case 'flare': return s.birds >= 2 ? 12 : 8
       case 'jewels': return (me.role === 'L' ? 8 : 4) + 2 * count('jewels')
@@ -55,15 +81,16 @@ export function choose(s) {
     if (!n) return 0
     if (n.bird > 0 && s.birds >= 3) return 100
     let value = 11 * n.bird - 1
-    const chum = s.players.filter(p => !p.lost && n.over.includes(p.role))
+    const falls = p => n.drinkers ? p.drank : n.over.includes(p.role)
+    const chum = s.players.filter(p => !p.lost && falls(p))
       .reduce((total, p) => total + p.face.filter(c => c.kind === 'chum').length, 0)
     for (const p of s.players) {
       if (!alive(p)) continue
       const owned = p === me ? own : p.face
-      const wet = n.over.includes(p.role)
+      const wet = falls(p)
       const ring = owned.some(c => c.kind === 'ring')
       const shade = owned.some(c => c.kind === 'parasol' && c.open)
-      const need = Number(n.thirst.includes(p.role)) +
+      const need = Number(n.thirst.includes(p.role)) + Number(!!p.drank) +
         Number(!!p.rowed && n.row) + Number(!!p.fought && n.fight)
       const water = owned.filter(c => c.kind === 'water' && (!wet || !p.face.includes(c))).length
       const harm = Math.max(0, need - water - Number(shade && !wet)) +
@@ -84,7 +111,7 @@ export function choose(s) {
       // until this seat actually has a turn.
       if (!first('pass') && !first('row')) return
       const active = s.players.filter(awake)
-      const low = !count('water') && !me.face.some(c => c.open)
+      const low = !covered
       const routes = Math.min(2, s.stack || 0)
       // Vary willingness to take a risk without changing a decision when the
       // same public snapshot is retried.
@@ -99,6 +126,7 @@ export function choose(s) {
             if (c?.kind === 'oars' || (c?.kind === 'ring' && me.role !== 'F')) return 16
             return -1
           case 'special':
+            if (c?.kind === 'cannibal') return recovery() - (loves(p) ? 5 : 0)
             if (c?.kind === 'medical' && p && friend(p) && p.wounds) {
               if (!awake(p)) return 21
               return remaining(p) <= 1 ? 19 : p === me ? 12 : 9
@@ -145,25 +173,45 @@ export function choose(s) {
       }
       return first('accept') || first('refuse')
     }
+    case 'follow': {
+      // Wong can decline a drink to avoid paying for an unused fight bonus.
+      // Resolve the interrupt before doing anything in the suspended phase.
+      const share = first('share'), decline = first('decline')
+      if (!share || !decline) return share || decline
+      if (s.follow.kind === 'water') return me.need ? share : decline
+      if (me.drank || !s.fight) return decline
+      const need = deficit()
+      return need > 0 && need <= reserve + 3 ? share : decline
+    }
+    case 'object': {
+      const actor = seat(s.offer.from)
+      const oppose = first('oppose')
+      const healing = recovery()
+      if (!oppose || danger || loves(actor) || healing > 0) return done
+      const atStake = loves(seat(s.offer.to)) || hates(actor) || healing < 0
+      return atStake && potential > strength(actor) ? oppose : done
+    }
     case 'fight': {
       const { attack, defend, a, d } = s.fight
       const attacking = attack.includes(me.id), defending = defend.includes(me.id)
       if (!attacking && !defending) {
         if (danger) return done
         const side = ids => ids.reduce((v, id) => v + (loves(seat(id)) ? 3 : hates(seat(id)) ? -1 : 0), 0)
-        const bias = side(attack) - side(defend)
+        const healing = s.offer?.card === 'cannibal' ? Math.sign(recovery()) : 0
+        const bias = side(attack) - side(defend) - 2 * healing
         if (bias > 0 && a + potential > d) return first('attack') || done
         if (bias < 0 && d + potential >= a) return first('defend') || done
         return done
       }
-      const need = attacking ? d + 1 - a : a - d
+      const need = deficit()
       if (need <= 0) return done
       const tools = all('show').filter(m => mine(m)?.kind !== 'flare' && power(mine(m)))
       const boost = first('boost')
       const total = tools.reduce((n, m) => n + power(mine(m)), 0)
       if (total < need) {
-        if (!boost || total + 8 < need) return done
-        return boost
+        if (wine && total + 3 >= need && (covered || !boost)) return wine
+        if (boost && total + 8 + (wine ? 3 : 0) >= need) return boost
+        return done
       }
       return best(tools, m => power(mine(m))) || done
     }

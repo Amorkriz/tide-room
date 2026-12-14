@@ -6,7 +6,7 @@ const files = new Map(Object.entries({
   '/':'text/html', '/style.css':'text/css', '/app.js':'text/javascript','/data.js':'text/javascript',
   '/receipts.js':'text/javascript',
   '/motion.css':'text/css', '/effects.js':'text/javascript', '/sound.js':'text/javascript', '/voyage.js':'text/javascript',
-  '/navigation.js':'text/javascript', '/guide.js':'text/javascript','/illustrations.js':'text/javascript','/cast.webp':'image/webp',
+  '/formats.js':'text/javascript', '/navigation.js':'text/javascript', '/guide.js':'text/javascript','/illustrations.js':'text/javascript','/cast.webp':'image/webp',
   '/album.html':'text/html','/album.css':'text/css','/album.js':'text/javascript','/passengers.webp':'image/webp',
   '/mark.svg':'image/svg+xml','/compass.svg':'image/svg+xml',
   '/sea.webp':'image/webp','/supplies.webp':'image/webp','/portraits.webp':'image/webp'
@@ -29,7 +29,7 @@ const app=createServer(async (req,res)=>{
   const url=req.url.split('?')[0]
   const json=(data,n=200)=>res.writeHead(n,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(data))
   if(['HEAD','GET'].includes(req.method)){
-    if(url==='/health') return json({ok:true,service:'lifeboat',version:3})
+    if(url==='/health') return json({ok:true,service:'lifeboat',version:4})
     const file=files.get(url)
     if(file?.type.startsWith('image/'))res.setHeader('Cache-Control','public, max-age=3600')
     if(file) return res.writeHead(200,{'Content-Type':file.type.startsWith('text/')?file.type+'; charset=utf-8':file.type}).end(file.bytes)

@@ -1,6 +1,6 @@
 import {randomInt, randomBytes} from 'node:crypto'
-import {crew, roles, items, cardName, alive, awake, strength, affected} from './public/data.js'
-import {navigation} from './public/navigation.js'
+import {roles, items, cardName, alive, awake, strength, affected} from './public/data.js'
+import {formatFor,rangeLabel} from './public/formats.js'
 
 export function check(ok,message='无法进行这项操作',status=400){
   if(!ok) throw Object.assign(new Error(message),{status})
@@ -56,17 +56,21 @@ function step(r,phase,active=null){
   r.done=[]
 }
 export function setup(r){
-  check(r.players.length>=4&&r.players.length<=6,'需要 4 至 6 名玩家')
-  const chosen=shuffle([...crew]).slice(0,r.players.length)
+  const format=formatFor(r.format)
+  check(format,'未开放这个版本')
+  const {order,stock,routes,min}=format
+  check(r.players.length>=min&&r.players.length<=order.length,'需要 '+rangeLabel(format,' 至 ')+' 名玩家')
+  check(new Set(order).size===order.length&&order.every(k=>Object.hasOwn(roles,k)),'角色表不完整')
+  const chosen=shuffle([...order]).slice(0,r.players.length)
   const loves=shuffle([...chosen]), hates=shuffle([...chosen])
-  const pile=shuffle(Object.entries(items).flatMap(([kind,spec])=>
+  const pile=shuffle(Object.entries(stock).flatMap(([kind,spec])=>
     Array.from({length:spec.count},(_,i)=>({id:randomBytes(6).toString('hex'),kind,...(kind==='painting'?{value:i===0?2:3}:{})}))))
-  Object.assign(r,{started:true,birds:0,day:0,pile,discard:[],nav:shuffle([...navigation]),stack:[],
-    options:[],pool:[],over:[],chum:0,current:null,previous:null,offer:null,fight:null,results:null})
+  Object.assign(r,{started:true,birds:0,day:0,pile,discard:[],nav:shuffle([...routes]),stack:[],
+    options:[],pool:[],over:[],chum:0,current:null,previous:null,offer:null,fight:null,follow:null,results:null})
   for(const [i,p] of r.players.entries()){
     Object.assign(p,{role:chosen[i],love:loves[i],hate:hates[i],wounds:0,receipts:[],face:[],hand:[r.pile.shift()],lost:false})
   }
-  r.players.sort((a,b)=>crew.indexOf(a.role)-crew.indexOf(b.role))
+  r.players.sort((a,b)=>order.indexOf(a.role)-order.indexOf(b.role))
   log(r,'登船完毕，每人收到一张物资。爱恨关系仅本人可见。')
   beginDay(r)
 }
@@ -96,7 +100,7 @@ function birds(r,n){
 }
 function beginDay(r){
   r.day++
-  for(const p of r.players)Object.assign(p,{rowed:false,fought:false,need:0})
+  for(const p of r.players)Object.assign(p,{rowed:false,fought:false,need:0,drank:false})
   r.order=ids(r.players.filter(p=>!p.lost)) // locked before any seat exchanges
   r.turn=0
   r.pool=r.pile.splice(0,conscious(r).length)
@@ -124,7 +128,7 @@ function resolveNavigation(r,card){
   birds(r,card.bird)
   if(r.results)return
   r.ringThrown=false
-  r.over=ids(affected(card.over,r.players))
+  r.over=ids(card.drinkers?r.players.filter(p=>p.drank&&!p.lost):affected(card.over,r.players))
   r.chum=0
   const falling=r.over.map(id=>find(r,id))
   if(falling.length){
@@ -160,7 +164,7 @@ function resolveOver(r){
   r.chum=0
   const c=r.current
   for(const p of r.players.filter(alive)){
-    const amount=Number(c.thirst.includes(p.role))+Number(c.row&&p.rowed)+Number(c.fight&&p.fought)
+    const amount=Number(c.thirst.includes(p.role))+Number(c.row&&p.rowed)+Number(c.fight&&p.fought)+Number(p.drank)
     const shade=p.face.some(x=>x.kind==='parasol'&&x.open)
     p.need=Math.max(0,amount-Number(shade))
   }
@@ -175,6 +179,43 @@ function endDay(r){
   r.nav.push(r.current)
   r.current=null
   beginDay(r)
+}
+// Only the player drinks. The marker isn't part of the card and cannot be
+// stolen, passed along with it or washed away during navigation.
+function drink(r,p){
+  p.drank=true
+  log(r,name(p)+' 喝了一口酒，本轮战力 +3，轮末多渴 1 次')
+  if(r.phase==='fight')r.done=[]
+}
+function promptFollow(r,from,kind){
+  const wong=byRole(r,'W')
+  if(!wong||wong===from||!awake(wong)||(kind==='wine'?wong.drank:!wong.need))return
+  // Save the interrupted turn privately. Never transfer the original seat's
+  // hand, supply selection or route choices to the responding player.
+  r.follow={kind,from:from.id,phase:r.phase,active:r.active,done:r.done}
+  step(r,'follow',wong.id)
+}
+function finishFollow(r,p,share){
+  const {phase,active,done,kind}=r.follow
+  Object.assign(r,{phase,active,done,follow:null})
+  if(!share)log(r,'黄夫人选择不跟饮')
+  else if(kind==='wine')drink(r,p)
+  else{
+    p.need--
+    log(r,'黄夫人跟饮淡水，解除了 1 次口渴')
+    if(!r.players.some(q=>q.need))endDay(r)
+  }
+}
+function resolveCannibal(r,success){
+  const target=find(r,r.offer.to)
+  if(success){
+    target.lost=true
+    r.discard.push(...target.hand.splice(0),...target.face.splice(0))
+    const healed=r.players.filter(p=>alive(p)&&p.wounds>0)
+    for(const p of healed)p.wounds--
+    log(r,'移除'+name(target)+'及其座位。'+(healed.length?healed.map(name).join('、')+' 各恢复 1 点体力':'存活者均无伤'))
+  }else log(r,'人吃人被阻止，'+name(target)+'仍在船上，无人获得治疗')
+  next(r)
 }
 function grant(r){
   const {from,to,card}=r.offer
@@ -202,7 +243,8 @@ function resolveFight(r){
   log(r,'打斗 '+a+' 对 '+d+'，'+(win?'进攻方胜':a===d?'平局，防守方胜':'防守方胜'))
   for(const id of [...f.attack,...f.defend])find(r,id).fought=true
   for(const id of f[win?'defend':'attack'])wounds(r,find(r,id),1)
-  if(win)grant(r)
+  if(r.offer.card==='cannibal')resolveCannibal(r,!win)
+  else if(win)grant(r)
   else next(r)
 }
 function reveal(r,p,id){
@@ -218,11 +260,24 @@ function reveal(r,p,id){
 function special(r,p,b){
   const c=take(p,b.card)
   log(r,name(p)+' 使用了 '+cardName(c))
+  if(c.kind==='cannibal'){
+    r.discard.push(c)
+    const t=find(r,b.target)
+    r.offer={from:p.id,to:t.id,card:'cannibal'}
+    log(r,name(p)+' 指定了已死亡的'+name(t)+'，其余清醒者可发起打斗阻止')
+    if(conscious(r).length===1)return resolveCannibal(r,true)
+    step(r,'object')
+    r.done.push(p.id)
+    return
+  }
   if(c.kind==='parasol'){
     c.open=true
     p.face.push(c)
   }else{
-    r.discard.push(c)
+    if(c.kind==='medical'&&p.role==='D'&&b.op==='special'){
+      p.face.push(c)
+      log(r,'哈特医生保留了面前的医疗箱')
+    }else r.discard.push(c)
     if(c.kind==='medical'){
       const t=find(r,b.target)
       t.wounds--
@@ -245,19 +300,28 @@ export function moves(r,p){
   const a=[], turn=p.id===r.active, hand=cards(p), phase=r.phase
   const add=(op,opts={})=>a.push({op,...opts})
   if(phase==='end'||!awake(p))return a
+  if(phase==='follow'){
+    if(turn){add('share');add('decline')}
+    return a
+  }
   const others=r.players.filter(t=>t!==p&&!t.lost)
   const usable=k=>hand.filter(c=>c.kind===k)
   // Kid's hidden theft resolves immediately, with no opportunity to respond.
   for(const c of p.hand)add('show',{card:c.id})
   if(phase==='supply'&&turn)for(const c of r.pool)add('supply',{card:c.id})
-  if(['action','row','respond'].includes(phase)){
-    for(const c of hand)for(const t of others.filter(alive)){
+  if(!p.drank&&['supply','action','row','respond','fight','navigate','object'].includes(phase)){
+    for(const c of usable('wine'))add('drink',{card:c.id})
+  }
+  if(!['fight','over'].includes(phase)){
+    const tradable=['action','row','respond'].includes(phase)?hand:usable('wine')
+    for(const c of tradable)for(const t of others.filter(alive)){
       if(awake(t))add('give',{card:c.id,target:t.id})
       else if(c.kind==='ring')add('protect',{card:c.id,target:t.id})
     }
   }
   if(phase==='action'&&turn){
-    add('pass');add('row')
+    add('pass')
+    if(r.nav.length)add('row')
     for(const t of others){
       add('swap',{target:t.id})
       if(t.hand.length)add('mug',{target:t.id,card:'hidden'})
@@ -265,8 +329,13 @@ export function moves(r,p){
     }
     for(const c of hand){
       if(c.kind==='medical'){
-        for(const t of r.players)if(alive(t)&&t.wounds)add('special',{card:c.id,target:t.id})
-      }else if(c.kind==='flare'||(c.kind==='parasol'&&!c.open))add('special',{card:c.id})
+        for(const t of r.players)if(alive(t)&&t.wounds){
+          add('special',{card:c.id,target:t.id})
+          if(p.role==='D')add('discardKit',{card:c.id,target:t.id})
+        }
+      }else if(c.kind==='cannibal'){
+        for(const t of others)if(!alive(t))add('special',{card:c.id,target:t.id})
+      }else if((c.kind==='flare'&&r.nav.length)||(c.kind==='parasol'&&!c.open))add('special',{card:c.id})
     }
   }
   if(phase==='row'&&turn){
@@ -292,7 +361,8 @@ export function moves(r,p){
   if(phase==='thirst'){
     for(const c of usable('water'))for(const t of r.players)if(t.need)add('water',{card:c.id,target:t.id})
   }
-  if(['fight','over','thirst'].includes(phase)&&!r.done.includes(p.id))add('done')
+  if(phase==='object'&&!r.done.includes(p.id))add('oppose')
+  if(['fight','over','thirst','object'].includes(phase)&&!r.done.includes(p.id))add('done')
   return a
 }
 export function move(r,p,cmd){
@@ -330,7 +400,18 @@ export function move(r,p,cmd){
       r.options=[]
       next(r)
       break
-    case 'special':special(r,p,b);break
+    case 'special':case 'discardKit':special(r,p,b);break
+    case 'oppose':
+      r.fight={attack:[p.id],defend:[r.offer.from]}
+      log(r,name(p)+' 发起打斗，试图阻止人吃人')
+      step(r,'fight')
+      break
+    case 'drink':
+      if(!p.face.some(c=>c.id===b.card))reveal(r,p,b.card)
+      drink(r,p)
+      promptFollow(r,p,'wine')
+      break
+    case 'share':case 'decline':finishFollow(r,p,b.op==='share');break
     case 'swap':case 'mug':{
       r.offer={from:p.id,to:t.id,card:b.card||'seat'}
       if(b.card&&b.card!=='hidden')r.offer.label=cardName(t.face.find(c=>c.id===b.card))
@@ -378,11 +459,13 @@ export function move(r,p,cmd){
       t.need--
       log(r,name(p)+' 给 '+name(t)+' 一份淡水')
       if(!r.players.some(q=>q.need))endDay(r)
+      else if(t.role!=='W')promptFollow(r,p,'water')
       break
     case 'done':
       r.done.push(p.id)
       if(conscious(r).every(q=>r.done.includes(q.id))){
         if(r.phase==='fight')resolveFight(r)
+        else if(r.phase==='object')resolveCannibal(r,true)
         else if(r.phase==='over')resolveOver(r)
         else endDay(r)
       }
@@ -390,16 +473,17 @@ export function move(r,p,cmd){
   }
 }
 export function viewGame(r,p){
-  const choosing=p.id===r.active
+  const choosing=p.id===r.active&&r.phase!=='follow'
   return {
     self:p.id,phase:r.phase,day:r.day,birds:r.birds,active:r.active,order:r.order,turn:r.turn,
+    follow:r.follow?{kind:r.follow.kind,from:r.follow.from,phase:r.follow.phase}:null,
     offer:r.offer,fight:r.fight?{...r.fight,a:power(r,'attack'),d:power(r,'defend')}:null,
     remaining:r.pile.length,discarded:r.discard.length,stack:r.phase==='navigate'?r.options.length:r.stack.length,navLeft:r.nav.length,
     current:r.current,previous:r.previous,done:r.done,over:r.over,chum:r.chum,results:r.results,
     love:p.love,hate:p.hate,hand:p.hand,receipts:p.receipts.slice(),options:choosing?r.options:[],pool:choosing?r.pool:[],
     moves:moves(r,p),players:r.players.map(q=>({
       id:q.id,name:q.name,role:q.role,bot:q.bot,auto:q.auto,avatar:q.avatar,face:q.face,count:q.hand.length,
-      wounds:q.wounds,lost:q.lost,rowed:q.rowed,fought:q.fought,need:q.need
+      wounds:q.wounds,lost:q.lost,rowed:q.rowed,fought:q.fought,need:q.need,drank:q.drank
     }))
   }
 }

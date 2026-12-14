@@ -13,14 +13,15 @@ export function changes(prev, next, request, move) {
   const last = id => prev?.players.find(q => q.id === id)
   const own = next.active === next.self
   const bird = initial ? 0 : next.birds - prev.birds
-  const HP = [], drink = [], cards = [], swaps = []
+  const HP = [], drink = [], wine = [], cards = [], swaps = []
   const wet = arrive && next.phase === 'over' ? next.over : []
   for (const p of next.players) {
     const old = last(p.id)
     if (!old?.role || p.lost) continue
     const health = old.wounds - p.wounds
     if (health) HP.push([p.id,health])
-    if (prev.phase === 'thirst' && prev.day === next.day && old.need > p.need) drink.push(p.id)
+    if ((prev.phase === 'thirst' || prev.follow?.kind === 'water') && prev.day === next.day && old.need > p.need) drink.push(p.id)
+    if (p.drank && (!old.drank || prev.day !== next.day)) wine.push(p.id)
     if (prev.players.indexOf(old) !== next.players.indexOf(p)) swaps.push(p.id)
   }
   if (move?.op === 'water' && !drink.includes(move.target)) drink.push(move.target)
@@ -29,18 +30,19 @@ export function changes(prev, next, request, move) {
   const routes = next.options.length - (arrive ? 0 : prev.options.length)
   const pool = arrive && own && next.phase === 'supply'
   let cue
-  if (arrive && next.phase === 'row') cue = 'row'
-  else if (arrive && next.phase === 'fight') cue = 'fight'
+  if (wine.length) cue = 'wine'
+  else if (arrive && next.phase === 'row' && prev?.phase !== 'follow') cue = 'row'
+  else if (arrive && next.phase === 'fight' && prev?.phase !== 'follow') cue = 'fight'
   else if (wet.length) cue = 'splash'
   else if (bird > 0) cue = 'gull'
   else if (HP.some(([,n]) => n < 0)) cue = 'hit'
   else if (drink.length || HP.length || move?.op === 'save') cue = 'water'
   else if (pool || initial) cue = 'deal'
-  else if (arrive && own && ['action','respond','navigate'].includes(next.phase)) cue = 'turn'
+  else if (arrive && ((own && ['action','respond','navigate','follow'].includes(next.phase)) || next.phase==='object')) cue = 'turn'
   else if (swaps.length || cards.length || routes > 0 || ['show','give','steer'].includes(move?.op)) cue = 'flip'
   else if (move) cue = 'tap'
   if (!cue && !arrive && !HP.length && !bird) return
-  return { arrive, cue, pool, cards, swaps, HP, drink, wet, bird, routes }
+  return { arrive, cue, pool, cards, swaps, HP, drink, wine, wet, bird, routes }
 }
 
 const ease = 'cubic-bezier(.2,.74,.25,1)'
@@ -108,6 +110,13 @@ function flourish(plan, oldSeats) {
         {transform:'none'}
       ],400)
     }
+  }
+  for (const id of plan.wine) {
+    const portrait = seat(id)?.querySelector('.portrait')
+    if (portrait) fleck(portrait,'delta heal','酒 +3',[
+      {opacity:0,transform:'translateY(8px) scale(.75)'},{opacity:1,offset:.18},
+      {opacity:1,offset:.7},{opacity:0,transform:'translateY(-14px)'}
+    ],1050)
   }
   for (const id of plan.wet) {
     const portrait = seat(id)?.querySelector('.portrait')

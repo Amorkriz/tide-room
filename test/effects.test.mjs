@@ -77,3 +77,19 @@ test('stage art is local, decorative, and only drawn in four relevant phases', (
   }
   assert.equal(vignette('fight'),'')
 })
+
+test('wine has its own cue, sharing water animates only the person who followed',()=>{
+  const start=state(1)
+  const prompt=state(2,{phase:'follow',follow:{kind:'wine'}})
+  prompt.players[1].drank=true
+  const plan=changes(start,prompt,'sync')
+  assert.equal(plan.cue,'wine')
+  assert.deepEqual(plan.wine,['q'])
+  const water=state(3,{phase:'follow',follow:{kind:'water'}})
+  water.players[0].need=2
+  const after=state(4,{phase:'thirst'})
+  after.players[0].need=1
+  const shared=changes(water,after,'play',{op:'share'})
+  assert.deepEqual(shared.drink,['p'])
+  assert.equal(shared.cue,'water')
+})

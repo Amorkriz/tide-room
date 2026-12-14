@@ -3,7 +3,7 @@
 const rate = 24000
 const lengths = {
   tap: .08, deal: .32, flip: .21, pick: .18, turn: .63, row: .78,
-  fight: .54, hit: .26, splash: .86, water: .49, gull: .74, rescue: 2.05, bell: .82
+  fight: .54, hit: .26, splash: .86, water: .49, gull: .74, rescue: 2.05, bell: .82, wine: .53
 }
 const tau = Math.PI * 2
 
@@ -106,6 +106,13 @@ function synthesize(cue, samples) {
       drum(.182, 110)
       wash(.205, .315, 1500, 5900, .29, .055, 13)
       peak = .25
+      break
+    case 'wine':
+      chime(0, 1642, .53, .39)
+      chime(.044, 2080, .19, .44)
+      drop(.124, 358, .62)
+      drop(.245, 285, .66)
+      peak = .14
       break
     case 'hit':
       drum(0, 123)

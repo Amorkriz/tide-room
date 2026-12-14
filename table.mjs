@@ -1,10 +1,13 @@
 import { randomBytes,randomInt } from 'node:crypto'
 import { check,setup,log,viewGame,move } from './game.mjs'
 import { choose } from './bot.mjs'
+import { formatFor } from './public/formats.js'
 import { awake } from './public/data.js'
 export const rooms=new Map()
 export const TTL=6*3600000
 const key=n=>randomBytes(n).toString('hex')
+const avatarCount=8 // Lobby portraits never influence the role deal.
+const capacity=r=>formatFor(r.format).order.length
 const online=p=>p.bot||Date.now()-p.seen<15000
 function clean(s,n){
   check(typeof s==='string')
@@ -19,10 +22,10 @@ function touch(r,changed=true){
 }
 function seat(r,b,bot=false){
   check(!r.started,'本局已开始，不能中途加入')
-  check(r.players.length<6,'这艘船已经满员')
+  check(r.players.length<capacity(r),'这艘船已经满员')
   const name=clean(b.name,10)
   check(!r.players.some(p=>p.name===name),'昵称已有人使用')
-  check(Number.isInteger(b.avatar)&&b.avatar>=0&&b.avatar<6)
+  check(Number.isInteger(b.avatar)&&b.avatar>=0&&b.avatar<avatarCount)
   const p={id:key(6),token:key(24),name,avatar:b.avatar,ready:bot,bot,seen:Date.now()}
   if(!r.players.length)r.host=p.id
   r.players.push(p)
@@ -31,18 +34,22 @@ function seat(r,b,bot=false){
   return p
 }
 function computer(r){
-  const name=['海岬','远帆','灯塔','北风','盐花','蓝鲸','飞鱼'].find(s=>!r.players.some(p=>p.name===s))
-  seat(r,{name,avatar:r.players.length},true)
+  const used=new Set(r.players.map(p=>p.name))
+  let name=['海岬','远帆','灯塔','北风','盐花','蓝鲸','飞鱼'].find(s=>!used.has(s))
+  for(let i=1;!name;i++)if(!used.has('海鸥'+i))name='海鸥'+i
+  const avatar=Array.from({length:avatarCount},(_,i)=>i).find(i=>!r.players.some(p=>p.avatar===i))
+  seat(r,{name,avatar:avatar??0},true)
 }
 function room(b){
   check(rooms.size<120,'房间暂时已满')
   let code
   do {code=Array.from({length:8},()=> 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')}
   while(rooms.has(code))
-  const r={code,players:[],step:0,rev:0,log:[],seq:0,started:false}
+  check(formatFor(b.format),'未开放这个版本')
+  const r={code,format:b.format??'base',players:[],step:0,rev:0,log:[],seq:0,started:false}
   const p=seat(r,b)
   if(b.practice){
-    while(r.players.length<6)computer(r)
+    while(r.players.length<capacity(r))computer(r)
     setup(r)
     runBots(r)
   }
@@ -51,7 +58,7 @@ function room(b){
 }
 function runBots(r){
   // Stop at each human decision. Agents see exactly the view of their seat.
-  for(let i=0;r.started&&!r.results&&i<450;i++){
+  for(let i=0;r.started&&!r.results&&i<1200;i++){
     const p=r.players.find(q=>(q.bot||q.auto)&&awake(q)&&
       (r.active?q.id===r.active:!r.done.includes(q.id)))
     if(!p)return
@@ -64,7 +71,7 @@ function runBots(r){
 function view(r,p){
   const state=r.started?viewGame(r,p):{players:r.players.map(({name,id,avatar,bot,ready})=>({name,id,avatar,bot,ready}))}
   state.players.forEach((q,i)=>{q.online=online(r.players[i])})
-  return structuredClone({...state,code:r.code,host:r.host,started:r.started,rev:r.rev,step:r.step,self:p.id,log:r.log})
+  return structuredClone({...state,code:r.code,format:r.format,host:r.host,started:r.started,rev:r.rev,step:r.step,self:p.id,log:r.log})
 }
 function leave(r,p){
   if(r.started&&!r.results){

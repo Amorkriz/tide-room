@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setup, score } from '../game.mjs'
-import { roles, items, crew } from '../public/data.js'
+import { baseRoles as roles, baseStock as items, crew } from '../public/data.js'
 import { navigation } from '../public/navigation.js'
 
 // The uploaded two-page English rules specify component counts and the order
@@ -27,7 +27,7 @@ const stock = {
 const manifest = `
 3 2     - R F
 6 34256 + R F
-1 *     x R -
+1 12345 x R -
 4 35    - R F
 2 345   - R F
 5 3425  - R F
