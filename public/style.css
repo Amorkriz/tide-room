@@ -375,3 +375,34 @@ summary::marker{color:#bf793b}
   .passenger{padding-block:3px}
   .ops button{min-height:41px;padding-inline:10px}
 }
+
+/* Private card transfers are announced outside the scrolling hand. */
+#loot{position:fixed;z-index:12;top:max(10px,env(safe-area-inset-top));left:50%;translate:-50% 0;
+  width:min(318px,calc(100vw - 16px));display:flex;align-items:center;color:#163b42;background:linear-gradient(110deg,#fff8e6,#ffe7b6);
+  border:1px solid #ffdfa0;border-radius:16px;box-shadow:inset 0 0 0 3px #fff3d6,0 5px 24px #00162380}
+.loot-card{display:flex;flex:1;align-items:center;gap:12px;padding:10px 0 10px 13px;text-align:left;line-height:1.45}
+.loot-art{width:46px;height:56px;display:grid;align-items:center;flex:none;rotate:-5deg;border-radius:7px;border:1px solid #c89855;background:#fff7e6;box-shadow:0 2px 4px #753d222e}
+.loot-art svg{display:block;width:100%}
+.loot-card small{display:block;color:#755132;font-size:12px}
+.loot-card strong{font-size:19px;font-weight:750}
+#loot [data-do=dismissLoot]{width:44px;height:48px;color:#6f5036;font-size:23px;font-weight:400}
+#hand{position:relative}
+#hand .fresh{outline:2px solid #ffbf50;outline-offset:1px}
+#hand .fresh::before{content:'新';position:absolute;left:-1px;top:-3px;font-size:11px;line-height:18px;padding:0 4px;color:#fff9ed;background:#aa4123;border-radius:6px}
+#log .private-entry{display:block;text-align:left;width:100%;background:#1e4a53;border-radius:9px;color:#ddede8;font-size:13px;font-weight:400;padding:9px 10px;margin:4px 0}
+.private-entry small{color:#a9dace;display:block;font-size:11px}
+.private-entry b{color:#ffcf83}
+@media(max-width:700px){
+  #loot{top:calc(52px + env(safe-area-inset-top))}
+}
+@media(max-height:500px){
+  #loot{top:5px}
+  .loot-art{width:36px;height:42px}
+  .loot-card{padding-block:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #loot:not([hidden]){animation:gain-in .28s ease-out}
+  #loot .loot-art{animation:gain-turn .44s ease-out}
+}
+@keyframes gain-in{from{opacity:0;transform:translateY(-14px)}}
+@keyframes gain-turn{from{transform:perspective(160px) rotateY(-90deg)}}

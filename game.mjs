@@ -39,6 +39,12 @@ function transfer(p,t,c,expose=false){
   if(up)t.face.push(c)
   else t.hand.push(c)
 }
+// Keep private transfer details off the room log. The sequence links each
+// receipt to its public event, even if several bots act before the next sync.
+function receipt(r,to,from,method,card){
+  to.receipts.push({n:r.seq,day:r.day,from:from.role,method,card:{...card}})
+  if(to.receipts.length>60)to.receipts.shift()
+}
 function wounds(r,p,n){
   if(!n)return
   p.wounds+=n
@@ -58,7 +64,7 @@ export function setup(r){
   Object.assign(r,{started:true,birds:0,day:0,pile,discard:[],nav:shuffle([...navigation]),stack:[],
     options:[],pool:[],over:[],chum:0,current:null,previous:null,offer:null,fight:null,results:null})
   for(const [i,p] of r.players.entries()){
-    Object.assign(p,{role:chosen[i],love:loves[i],hate:hates[i],wounds:0,face:[],hand:[r.pile.shift()],lost:false})
+    Object.assign(p,{role:chosen[i],love:loves[i],hate:hates[i],wounds:0,receipts:[],face:[],hand:[r.pile.shift()],lost:false})
   }
   r.players.sort((a,b)=>crew.indexOf(a.role)-crew.indexOf(b.role))
   log(r,'登船完毕，每人收到一张物资。爱恨关系仅本人可见。')
@@ -182,6 +188,7 @@ function grant(r){
     if(c){
       transfer(b,a,c)
       log(r,name(a)+' 从 '+name(b)+' 拿走了 '+(card==='hidden'?'一张暗牌':cardName(c)))
+      if(card==='hidden')receipt(r,a,b,a.role==='K'?'steal':'mug',c)
     }else log(r,'被索要的物资已不在原处，'+name(a)+' 没有拿到牌')
   }
   next(r)
@@ -306,6 +313,7 @@ export function move(r,p,cmd){
       const open=p.face.includes(c)||b.op==='protect'
       transfer(p,t,c,open)
       log(r,name(p)+' 递给 '+name(t)+' '+(open?cardName(c):'一张暗牌'))
+      if(!open)receipt(r,t,p,'give',c)
       break
     }
     case 'pass':log(r,name(p)+' 休息');next(r);break
@@ -388,7 +396,7 @@ export function viewGame(r,p){
     offer:r.offer,fight:r.fight?{...r.fight,a:power(r,'attack'),d:power(r,'defend')}:null,
     remaining:r.pile.length,discarded:r.discard.length,stack:r.phase==='navigate'?r.options.length:r.stack.length,navLeft:r.nav.length,
     current:r.current,previous:r.previous,done:r.done,over:r.over,chum:r.chum,results:r.results,
-    love:p.love,hate:p.hate,hand:p.hand,options:choosing?r.options:[],pool:choosing?r.pool:[],
+    love:p.love,hate:p.hate,hand:p.hand,receipts:p.receipts.slice(),options:choosing?r.options:[],pool:choosing?r.pool:[],
     moves:moves(r,p),players:r.players.map(q=>({
       id:q.id,name:q.name,role:q.role,bot:q.bot,auto:q.auto,avatar:q.avatar,face:q.face,count:q.hand.length,
       wounds:q.wounds,lost:q.lost,rowed:q.rowed,fought:q.fought,need:q.need

@@ -3,6 +3,7 @@ import {guide, birdWord, extraThirst, navId} from './guide.js'
 import {picture} from './illustrations.js'
 import {installEffects} from './effects.js'
 import {vignette} from './voyage.js'
+import {installReceipts,sourceText} from './receipts.js'
 const $ = id => document.getElementById(id)
 const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
 const icons = ['红领巾','红毛线帽','银色卷发','红发笑脸','黄色头巾','蓝外套']
@@ -14,6 +15,7 @@ const storage = {
   get(k) { try {return localStorage.getItem('boat:'+k)||''} catch {return ''} }
 }
 const effects=installEffects(storage,toast)
+const receipts=installReceipts(art)
 let state, seatToken='', mask=0, mode, busy=false, syncing=false
 let currentIcon = Number(storage.get('icon')) || 0
 let lastEvent=0, timeout
@@ -43,6 +45,7 @@ function home(tab){
   $('avatars').innerHTML=icons.map((name,i)=>`<button type="button" data-do="icon" data-val="${i}" aria-label="${name}" aria-pressed="${currentIcon===i}">${icon(i)}</button>`).join('')
 }
 function reset(){
+  receipts.reset()
   if(state) storage.set(state.code,'')
   seatToken=''
   state=null
@@ -60,7 +63,13 @@ function reset(){
 function renderFeed(){
   const feed=$('log')
   const end=feed.scrollHeight-feed.scrollTop-feed.clientHeight<60
-  feed.innerHTML=state.log.map(m=>m.who?`<p class="speech"><b>${esc(m.who)}</b>${esc(m.text)}</p>`:`<p>${esc(m.text)}</p>`).join('')
+  const privateEntries=new Map(state.receipts?.map(entry=>[entry.n,entry]))
+  feed.innerHTML=state.log.map(m=>{
+    if(m.who)return `<p class="speech"><b>${esc(m.who)}</b>${esc(m.text)}</p>`
+    const entry=privateEntries.get(m.n)
+    return entry?button('receipt','<small>仅你可见</small>'+sourceText(entry)+' <b>'+cardName(entry.card)+'</b>',entry.n,'private-entry'):
+      '<p>'+esc(m.text)+'</p>'
+  }).join('')
   if(end)feed.scrollTop=feed.scrollHeight
   lastEvent=state.log.at(-1)?.n||0
 }
@@ -353,6 +362,7 @@ function render(){
   if($('hand'))$('hand').scrollLeft=pos
   if(routes&&document.querySelector('.routes'))document.querySelector('.routes').scrollLeft=routes
   renderFeed()
+  receipts.update(s)
 }
 function targetTitle(p){
   const left=Math.max(0,role(p).size-p.wounds)
@@ -392,7 +402,8 @@ function inspect(c,origin){
   const sel=op=>legal(op).filter(m=>m.card===c.id)
   const has=op=>sel(op).length>0
   let ops=''
-  if(origin==='pool')ops=turnButton(sel('supply')[0],'留下这张补给','primary')
+  if(origin==='history')ops='<p class="foot">这张牌已不在你手中。</p>'
+  else if(origin==='pool')ops=turnButton(sel('supply')[0],'留下这张补给','primary')
   else if(origin==='item'||myCard(c.id)){
     for(const [op,label] of [['special','使用 · 消耗行动'],['water','分配淡水'],['save','抛出救生圈'],['protect','给昏迷者戴上救生圈'],['chum','使用鱼饵桶'],['boost','打斗战力 +8'],['compass','增加航向'],['show','亮为明牌'],['give','交给同伴']]){
       if(!has(op))continue
@@ -402,6 +413,7 @@ function inspect(c,origin){
     if(!ops)ops='<p class="foot">当前阶段没有适用的操作。</p>'
   }
   modal(cardName(c),'<div class="bigart">'+art(c)+'</div><p>'+spec.info+'</p>'+ops)
+  if(origin==='item'||origin==='history')receipts.viewed(c.id)
 }
 function rob(id){
   const p=get(id)
@@ -444,6 +456,13 @@ document.addEventListener('click',async e=>{
     case 'pool':return inspect(s.pool.find(c=>c.id===val),op)
     case 'public':return inspect(s.players.flatMap(p=>p.face).find(c=>c.id===val),op)
     case 'item':return inspect(myCard(val),op)
+    case 'dismissLoot':return receipts.advance()
+    case 'receipt':{
+      const entry=s.receipts?.find(r=>r.n===Number(val))
+      if(!entry)return
+      const held=myCard(entry.card.id)
+      return inspect(held||entry.card,held?'item':'history')
+    }
     case 'move':return play(s.moves[Number(val)])
     case 'mask':return chooseRoute(b,Number(val))
     case 'swap':return modal('选择换座对象','<p>今天的行动顺序不变。掌舵人按交换后的座位确定。</p>'+targets(op))
