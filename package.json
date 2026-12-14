@@ -1,0 +1,9 @@
+{
+  "name": "tide-room",
+  "version": "0.1.0",
+  "description": "海难求生主题 · 原创联机界面预览",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.mjs", "test": "node --test" }
+}
