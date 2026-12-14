@@ -226,7 +226,7 @@ function phase(){
       title=turn?(row?'决定每张牌的去向':'选择今天的航向'):actor+(row?'正在划船':'正在掌舵')
       tip=turn?(row?'点选想留给船尾的牌。可以全留，也可以全放回。':'先结算海鸟，再处理落水和口渴。'):'航海牌只有作决定的人能看见。'
       if(turn){
-        body='<div class="routes">'+s.options.map(route).join('')+'</div>'
+        if(s.options.length)body='<div class="routes">'+s.options.map(route).join('')+'</div>'
         if(row)ops=turnButton(legal('steer').find(m=>m.mask===mask),'完成划船 · 留 '+s.options.filter((_,i)=>mask&(1<<i)).length+' 张')
         else ops=action('compass','指南针 · 多看 1 张')+(!s.options.length?action('nav','直接翻牌','quiet'):'')
       }
@@ -293,7 +293,7 @@ function render(){
   $('room').hidden=$('leave').hidden=false
   document.body.classList.add('playing')
   const disconnected=!get(s.host).online
-  $('bar').innerHTML=button('copy','<b>'+s.code+'</b> <span>邀请</span>','','quiet roomid')+
+  $('bar').innerHTML=button('copy','<b>'+s.code+'</b> <span>'+(s.started?'复制':'邀请')+'</span>','','quiet roomid')+
     (s.started?'<div class="identity">'+face(mine())+'<b>'+role(mine()).name+'</b></div>':'')+
     (disconnected?button('claim','接任'):host()&&s.started&&!s.results&&s.players.some(p=>!p.online&&!p.auto)?button('trust','托管'):'')+
     button('messages','日志','','quiet mobile'+(s.log.some(l=>l.n>lastEvent&&l.who&&l.who!==mine().name)&&lastEvent?' unread':''))
@@ -377,7 +377,7 @@ document.addEventListener('click',async e=>{
       return
     case 'back':return $('side').classList.remove('open')
     case 'copy':
-      try{await navigator.clipboard.writeText(location.href);toast('已复制邀请链接')}
+      try{await navigator.clipboard.writeText(location.href);toast(s.started?'已复制本局链接，原座位可重连':'已复制邀请链接')}
       catch{modal('邀请同伴','<p>将链接发给朋友</p><input readonly id="link">');$('link').value=location.href;$('link').select()}
       return
     case 'trust':return modal('离线托管','<p>离线满 30 秒可由电脑暂时操作，重连后本人接手。</p>'+s.players.filter(p=>!p.online&&!p.auto).map(p=>button('auto',targetTitle(p),p.id,'pick')).join(''))

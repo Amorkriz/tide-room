@@ -28,6 +28,7 @@ const app=createServer(async (req,res)=>{
   if(['HEAD','GET'].includes(req.method)){
     if(url==='/health') return json({ok:true,service:'lifeboat',version:1})
     const file=files.get(url)
+    if(file?.type.startsWith('image/'))res.setHeader('Cache-Control','public, max-age=3600')
     if(file) return res.writeHead(200,{'Content-Type':file.type.startsWith('text/')?file.type+'; charset=utf-8':file.type}).end(file.bytes)
   }
   if(url!=='/game'||req.method!=='POST') return json({error:'无此路径'},404)

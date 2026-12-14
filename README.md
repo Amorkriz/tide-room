@@ -45,7 +45,7 @@ npm start
 
 ## 部署
 
-线上应用目录为 `/opt/tide-room/current`，由独立的 `tide-lifeboat.service` 管理。Nginx 将 `/tide-room/` 反向代理到 `http://127.0.0.1:18767/`。仅在受信任的反向代理会重写客户端地址时设置 `TRUST_PROXY=1`。
+线上应用目录为 `/opt/tide-room/current`，由独立的 `tide-lifeboat.service` 管理。Nginx 直接提供 `public/` 内的网页与美术，仅将游戏接口和健康检查反向代理到 `http://127.0.0.1:18767/`。仅在受信任的反向代理会重写客户端地址时设置 `TRUST_PROXY=1`。
 
 将解压后的发行目录链接到 `/opt/tide-room/current`，保证非特权服务能读取目录和文件，并在 `/opt/tide-room/bin/node` 准备 Node。部署示例如下。
 
@@ -58,7 +58,7 @@ systemctl enable --now tide-lifeboat.service
 curl -fsS http://127.0.0.1:18767/health
 ```
 
-将 `include /opt/tide-room/current/deploy/tide-room.nginx.conf;` 放在目标 HTTPS 站点的 `server` 块里。先运行 `nginx -t`，通过后再运行 `systemctl reload nginx`。更新程序时需重启游戏服务，建议避开正在进行的对局。
+将 `include /opt/tide-room/current/deploy/tide-room.nginx.conf;` 放在目标 HTTPS 站点的 `server` 块里。先运行 `nginx -t`，通过后再运行 `systemctl reload nginx`。更新后端程序时需重启游戏服务，建议避开正在进行的对局。
 
 ## 许可
 
