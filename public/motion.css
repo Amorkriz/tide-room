@@ -118,3 +118,64 @@ body:not(.playing){position:relative;isolation:isolate}
 @keyframes bob{0%{transform:translateY(-6px) rotate(-55deg)}26%{transform:translateY(9px) rotate(-18deg)}50%{transform:translateY(-4px) rotate(20deg)}78%{transform:translateY(3px) rotate(-5deg)}}
 @keyframes spray{0%{transform:scale(.65);opacity:0}65%{transform:scale(1.12);opacity:1}}
 @keyframes sweep{0%,100%{opacity:.52}50%{opacity:.98;transform:scaleY(.3)}75%{opacity:.1;transform:scaleY(1.2)}}
+
+/* The action reel occupies the normal decision area, never the whole screen. */
+#board.watching>.stage:not(#playback),#board.watching>.recent{display:none}
+#board.watching>.handline,#board.watching>#hand{opacity:.58}
+#board.watching .passenger:not([data-spot]){
+  background:linear-gradient(#224958,#0e3042);border-color:#96c2cb40;opacity:.7;translate:0 0
+}
+#board.watching .passenger[data-spot]{
+  background:linear-gradient(#1b655f,#0b3948);border-color:#94f8e4;opacity:1;
+  box-shadow:0 0 0 1px #94f8e4,inset 0 0 16px #89fcca24
+}
+#board.watching .passenger[data-spot=actor]{
+  background:linear-gradient(#886541,#39352a);border-color:#ffcf74;
+  box-shadow:0 0 0 1px #ffcf74,0 0 18px #ffb75233
+}
+#log [data-spot=event]{color:#ffdc99;background:#59463185;border-radius:6px;padding-inline:6px}
+#playback{position:relative;gap:12px;padding:16px 22px;background:radial-gradient(ellipse at 50% 0%,#285e63 0,#103d49 92%)}
+.reel-head,.reel-controls,.reel-scene,.reel-group,.reel-person,.reel-token{display:flex;align-items:center;justify-content:center}
+.reel-head{width:100%;justify-content:space-between;color:var(--sun);font-size:13px;gap:6px}
+.reel-head span{font:600 12px ui-monospace,monospace;color:#c4dfd8;white-space:nowrap}
+.reel-scene{gap:clamp(14px,4vw,45px);min-height:62px;width:100%}
+.reel-person{position:relative;flex:none}
+.reel-person .cast{width:60px;box-shadow:0 0 0 2px #ffcf74,0 4px 12px #061c27a6}
+.reel-person:not(:first-child) .cast{box-shadow:0 0 0 2px #94f8e4,0 4px 12px #061c27a6}
+.reel-group .reel-person+.reel-person{margin-left:-13px}
+.reel-group .cast{width:clamp(35px,4vw,51px)}
+.reel-group:has(:nth-child(5)) .cast{width:clamp(31px,3vw,41px)}
+.reel-scene strong,.reel-swap,.reel-change{color:#ffe2ae;font:700 25px/1.2 Georgia,serif;white-space:nowrap}
+.reel-swap{font-size:31px}
+.reel-change{color:#a5f2d4}
+.reel-change.loss{color:#ffa786}
+.reel-token{z-index:1;border-radius:10px;width:51px;height:65px;background:#fcf0da;flex:none;
+  box-shadow:inset 0 0 0 2px #fff5dc,inset 0 0 0 3px #c69f69,0 3px 9px #01151f66}
+.reel-token :is(svg,.gear){display:block;width:85%}
+.reel-token.covered{background:url(mark.svg) center / 65% no-repeat,#123946}
+.reel-scene .voyage{width:clamp(130px,22vw,220px);height:auto}
+#playback p{font:700 clamp(18px,1.6vw,23px)/1.35 var(--serif);color:#fff8e9;overflow-wrap:anywhere;text-wrap:balance}
+.reel-controls{gap:8px}
+.reel-controls button{min-height:42px;white-space:nowrap}
+.reel-controls .quiet{background:#092e3d9e}
+@media(max-width:650px),(max-height:540px){
+  #playback{padding:13px 14px;gap:9px}
+  .reel-head{font-size:12px}
+  .reel-controls{gap:5px}
+  .reel-controls button{font-size:13px;padding-inline:10px;min-height:40px}
+  .reel-scene{gap:13px;min-height:52px}
+  .reel-person .cast{width:46px}
+  .reel-group .cast{width:30px}
+  .reel-group .reel-person+.reel-person{margin-left:-11px}
+  .reel-token{width:41px;height:52px}
+  #playback p{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #board.watching .passenger[data-spot]{translate:0 -3px}
+  .reel-scene .paddle{animation:stroke .9s ease-in-out}
+  .reel-scene .needle{animation:north 1.1s ease-out}
+  .reel-scene .skiff{animation:skiff 1.2s ease-in-out}
+  .reel-scene .reel-change{animation:title-in .32s ease-out}
+  .reel-scene[data-action=fight] .reel-group:first-child{animation:meet .48s ease-out}
+  .reel-scene[data-action=fight] .reel-group:last-child{--offset:21px;animation:meet .48s ease-out}
+}

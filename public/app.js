@@ -15,7 +15,10 @@ const storage = {
   set(k,v) { try {localStorage.setItem('boat:'+k,v)} catch {} },
   get(k) { try {return localStorage.getItem('boat:'+k)||''} catch {return ''} }
 }
-const effects=installEffects(storage,toast)
+const effects=installEffects(storage,toast,{
+  face:p=>face(p),art,
+  settled:()=>{if(state)receipts.update(state)}
+})
 const receipts=installReceipts(art)
 let state, seatToken='', mask=0, routeScroll=0, mode, busy=false, syncing=false
 // A shared drink temporarily suspends the current decision. Keep the rower's
@@ -51,6 +54,7 @@ function home(tab){
   $('avatars').innerHTML=icons().map((name,i)=>`<button type="button" data-do="icon" data-val="${i}" aria-label="${name}" aria-pressed="${currentIcon===i}">${icon(i)}</button>`).join('')
 }
 function reset(){
+  effects.playback.cancel()
   receipts.reset()
   if(state) storage.set(state.code,'')
   seatToken=''
@@ -75,7 +79,7 @@ function renderFeed(){
     if(m.who)return `<p class="speech"><b>${esc(m.who)}</b>${esc(m.text)}</p>`
     const entry=privateEntries.get(m.n)
     return entry?button('receipt','<small>'+t('仅你可见','Only you can see this')+'</small>'+sourceText(entry)+' <b>'+cardName(entry.card)+'</b>',entry.n,'private-entry'):
-      '<p>'+esc(logText(m,state.players))+'</p>'
+      '<p data-event="'+m.n+'">'+esc(logText(m,state.players))+'</p>'
   }).join('')
   if(end)feed.scrollTop=feed.scrollHeight
   lastEvent=state.log.at(-1)?.n||0
@@ -126,6 +130,7 @@ async function act(op, extra={}){
       routeScroll=document.querySelector('.routes')?.scrollLeft??routeScroll
       render()
     }
+    if(sync)effects.synced()
     if(!sync && op!=='chat' && $('modal').open) $('modal').close()
     return true
   }catch(err){
@@ -438,6 +443,7 @@ function render(){
     strip.scrollLeft=routeScroll
   }
   renderFeed()
+  effects.playback.mount()
   receipts.update(s)
 }
 function targetTitle(p){
@@ -511,6 +517,9 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button[data-do]')
   if(!b||b.disabled||busy)return
   const {do:op,val}=b.dataset,s=state
+  // Old controls may still have focus while the playback panel is visible.
+  // Keep navigation, chat and room exit available, but never submit a stale move.
+  if(effects.playback.active()&&!['help','close','copy','messages','back','exit','leave','dismissLoot'].includes(op))return
   effects.gesture(op)
   switch(op){
     case 'icon':currentIcon=Number(val);return home(mode)

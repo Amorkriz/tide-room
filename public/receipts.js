@@ -46,7 +46,7 @@ export function installReceipts(art){
     show()
   }
   function show(){
-    if(current||!pending.length||document.hidden||dialog.open)return
+    if(current||!pending.length||document.hidden||dialog.open||document.getElementById('playback'))return
     current=pending.shift()
     const {card,n}=current
     const label=cardName(card)
@@ -119,51 +119,61 @@ const seatEvents = [
   [' 已回到船上',' is back aboard']
 ]
 const events = [
-  [/^已回到船舱，等待新一局$/,'Back in the lobby. Waiting for the next game.'],
-  [/^登船完毕，每人收到一张物资。爱恨关系仅本人可见。$/,'All aboard! Everyone received one supply. Your love and hate are private.'],
-  [/^(.+) 受到 (\d+) 点伤害(，死亡|，昏迷)?$/,(_,p,n,status)=>p+' took '+n+(n==='1'?' wound':' wounds')+(status==='，死亡'?' and died':status?' and fell unconscious':'')],
-  [/^第 (\d+) 天 · 分配 (\d+) 张补给$/,'Day $1 · Supplies to distribute · $2'],
-  [/^第 (\d+) 天 · 没有可分配的补给$/,'Day $1 · Out of supplies'],
-  [/^(.+) 在船尾掌舵$/,'$1 takes the helm'],
-  [/^航海 (\d+) · (.+)$/,'Route $1 · $2'],
-  [/^信号 · (.+)$/,'Flare · $1'],
-  [/^(.+) 落水$/,'Overboard · $1'],
-  [/^(.+) 的鱼饵桶引来鲨鱼，所有落水者累计额外受 (\d+) 伤$/,'$1 attracted sharks with chum. Extra wounds per passenger overboard · $2'],
-  [/^(.+) 葬身海中，移除座位和全部物资$/,'$1 died at sea. Seat and supplies removed.'],
-  [/^(.+) 失去明牌 (.+)$/,'$1 lost face-up supplies · $2'],
-  [/^口渴 · (.+)$/,'Thirst · $1'],
-  [/^(.+) 喝了一口酒，本轮战力 \+3，轮末多渴 1 次$/,'$1 drank wine · +3 strength this round, +1 thirst at the end'],
-  [/^黄夫人选择不跟饮$/,'Madame Wong passed on the shared drink'],
-  [/^黄夫人跟饮淡水，解除了 1 次口渴$/,'Madame Wong shared water and quenched 1 thirst'],
-  [/^移除(.+)及其座位。存活者均无伤$/,'$1 and their seat were removed. No survivor needed healing.'],
-  [/^移除(.+)及其座位。(.+) 各恢复 1 点体力$/,'$1 and their seat were removed. Healed 1 wound each · $2'],
-  [/^人吃人被阻止，(.+)仍在船上，无人获得治疗$/,'Cannibal was stopped. $1 remains aboard. Nobody healed.'],
-  [/^(.+) 与 (.+) 交换了座位$/,'$1 swapped seats with $2'],
-  [/^(.+) 从 (.+) 拿走了 (.+)$/,'$1 took $3 from $2'],
-  [/^被索要的物资已不在原处，(.+) 没有拿到牌$/,'The supply was gone. $1 received nothing.'],
-  [/^打斗 (\d+) 对 (\d+)，进攻方胜$/,'Fight · $1 vs $2 · Attackers won'],
-  [/^打斗 (\d+) 对 (\d+)，平局，防守方胜$/,'Fight · $1 vs $2 · Tie, defenders won'],
-  [/^打斗 (\d+) 对 (\d+)，防守方胜$/,'Fight · $1 vs $2 · Defenders won'],
-  [/^(.+) 亮出 (.+)$/,'$1 revealed $2'],
-  [/^(.+) 使用了 (.+)$/,'$1 used $2'],
-  [/^(.+) 指定了已死亡的(.+)，其余清醒者可发起打斗阻止$/,'$1 chose the body of $2. Other conscious passengers may fight to stop this.'],
-  [/^哈特医生保留了面前的医疗箱$/,'Dr. Harter kept the first aid kit face up'],
-  [/^(.+) 恢复 1 点体力$/,'$1 healed 1 wound'],
-  [/^(.+) 选取了补给$/,'$1 picked a supply'],
-  [/^(.+) 递给 (\S+) (.+)$/,'$1 gave $3 to $2'],
-  [/^(.+) 休息$/,'$1 rested'],
-  [/^(.+) 划船，查看 (\d+) 张航海牌$/,'$1 rowed · Navigation cards seen · $2'],
-  [/^(.+) 发起打斗，试图阻止人吃人$/,'$1 started a fight to stop Cannibal'],
-  [/^(.+) 向 (.+) 提出交换座位$/,'$1 asked $2 to swap seats'],
-  [/^(.+) 向 (.+) 提出索要(.+)$/,'$1 demanded $3 from $2'],
-  [/^(.+) 拒绝，打斗开始$/,'$1 refused. A fight begins.'],
-  [/^(.+) 加入进攻方$/,'$1 joined the attack'],
-  [/^(.+) 加入防守方$/,'$1 joined the defense'],
-  [/^(.+) 打出信号枪，战力 \+8$/,'$1 played a flare for +8 strength'],
-  [/^(.+) 用指南针增加了一个航向$/,'$1 added a route with the compass'],
-  [/^(.+) 为 (.+) 使用救生圈$/,'$1 gave $2 a life ring'],
-  [/^(.+) 给 (.+) 一份淡水$/,'$1 gave $2 water']
+  ['lobby',/^已回到船舱，等待新一局$/,'Back in the lobby. Waiting for the next game.'],
+  ['setup',/^登船完毕，每人收到一张物资。爱恨关系仅本人可见。$/,'All aboard! Everyone received one supply. Your love and hate are private.'],
+  ['damage',/^(.+) 受到 (\d+) 点伤害(，死亡|，昏迷)?$/,(_,p,n,status)=>p+' took '+n+(n==='1'?' wound':' wounds')+(status==='，死亡'?' and died':status?' and fell unconscious':'')],
+  ['day',/^第 (\d+) 天 · 分配 (\d+) 张补给$/,'Day $1 · Supplies to distribute · $2'],
+  ['day',/^第 (\d+) 天 · 没有可分配的补给$/,'Day $1 · Out of supplies'],
+  ['helm',/^(.+) 在船尾掌舵$/,'$1 takes the helm'],
+  ['route',/^航海 (\d+) · (.+)$/,'Route $1 · $2'],
+  ['signal',/^信号 · (.+)$/,'Flare · $1'],
+  ['over',/^(.+) 落水$/,'Overboard · $1'],
+  ['chum',/^(.+) 的鱼饵桶引来鲨鱼，所有落水者累计额外受 (\d+) 伤$/,'$1 attracted sharks with chum. Extra wounds per passenger overboard · $2'],
+  ['lost',/^(.+) 葬身海中，移除座位和全部物资$/,'$1 died at sea. Seat and supplies removed.'],
+  ['drop',/^(.+) 失去明牌 (.+)$/,'$1 lost face-up supplies · $2'],
+  ['thirst',/^口渴 · (.+)$/,'Thirst · $1'],
+  ['wine',/^(.+) 喝了一口酒，本轮战力 \+3，轮末多渴 1 次$/,'$1 drank wine · +3 strength this round, +1 thirst at the end'],
+  ['decline',/^黄夫人选择不跟饮$/,'Madame Wong passed on the shared drink'],
+  ['share',/^黄夫人跟饮淡水，解除了 1 次口渴$/,'Madame Wong shared water and quenched 1 thirst'],
+  ['remove',/^移除(.+)及其座位。存活者均无伤$/,'$1 and their seat were removed. No survivor needed healing.'],
+  ['remove',/^移除(.+)及其座位。(.+) 各恢复 1 点体力$/,'$1 and their seat were removed. Healed 1 wound each · $2'],
+  ['blocked',/^人吃人被阻止，(.+)仍在船上，无人获得治疗$/,'Cannibal was stopped. $1 remains aboard. Nobody healed.'],
+  ['swap',/^(.+) 与 (.+) 交换了座位$/,'$1 swapped seats with $2'],
+  ['take',/^(.+) 从 (.+) 拿走了 (.+)$/,'$1 took $3 from $2'],
+  ['miss',/^被索要的物资已不在原处，(.+) 没有拿到牌$/,'The supply was gone. $1 received nothing.'],
+  ['fight',/^打斗 (\d+) 对 (\d+)，进攻方胜$/,'Fight · $1 vs $2 · Attackers won'],
+  ['fight',/^打斗 (\d+) 对 (\d+)，平局，防守方胜$/,'Fight · $1 vs $2 · Tie, defenders won'],
+  ['fight',/^打斗 (\d+) 对 (\d+)，防守方胜$/,'Fight · $1 vs $2 · Defenders won'],
+  ['show',/^(.+) 亮出 (.+)$/,'$1 revealed $2'],
+  ['use',/^(.+) 使用了 (.+)$/,'$1 used $2'],
+  ['object',/^(.+) 指定了已死亡的(.+)，其余清醒者可发起打斗阻止$/,'$1 chose the body of $2. Other conscious passengers may fight to stop this.'],
+  ['keep',/^哈特医生保留了面前的医疗箱$/,'Dr. Harter kept the first aid kit face up'],
+  ['heal',/^(.+) 恢复 1 点体力$/,'$1 healed 1 wound'],
+  ['supply',/^(.+) 选取了补给$/,'$1 picked a supply'],
+  ['give',/^(.+) 递给 (\S+) (.+)$/,'$1 gave $3 to $2'],
+  ['rest',/^(.+) 休息$/,'$1 rested'],
+  ['row',/^(.+) 划船，查看 (\d+) 张航海牌$/,'$1 rowed and checked $2 navigation cards'],
+  ['oppose',/^(.+) 发起打斗，试图阻止人吃人$/,'$1 started a fight to stop Cannibal'],
+  ['askSwap',/^(.+) 向 (.+) 提出交换座位$/,'$1 asked $2 to swap seats'],
+  ['askCard',/^(.+) 向 (.+) 提出索要(.+)$/,'$1 demanded $3 from $2'],
+  ['refuse',/^(.+) 拒绝，打斗开始$/,'$1 refused. A fight begins.'],
+  ['attack',/^(.+) 加入进攻方$/,'$1 joined the attack'],
+  ['defend',/^(.+) 加入防守方$/,'$1 joined the defense'],
+  ['boost',/^(.+) 打出信号枪，战力 \+8$/,'$1 played a flare for +8 strength'],
+  ['compass',/^(.+) 用指南针增加了一个航向$/,'$1 added a route with the compass'],
+  ['save',/^(.+) 为 (.+) 使用救生圈$/,'$1 gave $2 a life ring'],
+  ['water',/^(.+) 给 (.+) 一份淡水$/,'$1 gave $2 water']
 ]
+
+// The server assigns a sequence number to each public event. The same anchored
+// rules drive the English log and playback so neither consumes chat as an action.
+export function publicEvent(message){
+  if(!message || message.who!=null)return
+  for(const [kind,pattern,translation] of events){
+    const match=pattern.exec(message.text)
+    if(match)return {kind,fields:match.slice(1),pattern,translation}
+  }
+}
 export function logText(message,players=[]){
   if(!message)return ''
   const {who,text}=message
@@ -177,8 +187,9 @@ export function logText(message,players=[]){
   }
   const win=text.match(/^第 4 只海鸟出现，立即获救！(.+) 获胜。$/)
   if(win)return 'Fourth bird! Rescued. Victory · '+win[1].split('、').map(name).join(', ')
-  for(const [pattern,replacement] of events){
-    if(pattern.test(text))return eventTerms(text.replace(pattern,replacement))
+  const event=publicEvent(message)
+  if(event){
+    return eventTerms(text.replace(event.pattern,event.translation))
       .replaceAll('一张暗牌','a hidden card').replaceAll('随机暗牌','a random hidden card')
       .replaceAll('未见海鸟','No birds').replaceAll('海鸟','Birds')
   }

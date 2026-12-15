@@ -129,8 +129,13 @@ function localized(target,key,translation) {
   Object.defineProperty(target,key,{enumerable:true,get:()=>t(original,translation)})
 }
 const terms = new Map()
+// Public log vocabulary must remain stable even when this device switches to English.
+const roleCodes = new Map(), itemCodes = new Map()
+export const loggedRole = name => roleCodes.get(name)
+export const loggedItem = label => itemCodes.get(label?.split(' · ')[0])
 for (const [key,role] of Object.entries(roles)) {
   const [short,skill]=roleText[key]
+  roleCodes.set(role.name,key)
   terms.set(role.name,role.en)
   localized(role,'name',role.en)
   localized(role,'short',short)
@@ -138,6 +143,7 @@ for (const [key,role] of Object.entries(roles)) {
 }
 for (const [key,item] of Object.entries(items)) {
   const [name,info]=itemText[key]
+  itemCodes.set(item.name,key)
   terms.set(item.name,name)
   localized(item,'name',name)
   localized(item,'info',key==='medical'?info+' Dr. Harter may keep it face up instead.':info)
