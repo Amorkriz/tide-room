@@ -1,16 +1,17 @@
-import { roles } from './data.js'
+import { english,t,roles } from './data.js'
 import { formatFor, rangeLabel } from './formats.js'
 
-export const birdWord = n => n > 0 ? '海鸟 +1' : n < 0 ? '海鸟 −1' : '无海鸟'
-export const extraThirst = n => [n.row && '划船', n.fight && '打斗'].filter(Boolean).join('、') || '无'
+export const birdWord = n => n > 0 ? t('海鸟 +1','Bird +1') : n < 0 ? t('海鸟 −1','Bird −1') : t('无海鸟','No birds')
+export const extraThirst = n => [n.row && t('划船','rowers'), n.fight && t('打斗','fighters')].filter(Boolean).join(t('、',', ')) || t('无','none')
 export const navId = n => String(n.id).padStart(2, '0')
 
 export function guide(id) {
   const format = formatFor(id)
   const { order, stock, routes } = format
   const doctor = order.includes('D'), wong = order.includes('W')
-  const list = keys => order.every(k => keys.includes(k)) ? '全员' : [...keys].map(k => roles[k].short).join('、') || '无人'
+  const list = keys => order.every(k => keys.includes(k)) ? t('全员','Everyone') : [...keys].map(k => roles[k].short).join(t('、',', ')) || t('无人','Nobody')
   const total = Object.values(stock).reduce((n,c) => n+c.count,0)
+  if (english) return renderGuide(englishGuide({format,order,stock,routes,doctor,wong,list,total}))
   const sections = [
     ['第一次上船', [
       rangeLabel(format,' 至 ')+' 人同船。海鸟累计到 4 只就获救，<strong>总分最高的人获胜</strong>。即使你的角色死亡，你也可能赢。',
@@ -94,7 +95,99 @@ export function guide(id) {
     '别人用水解渴时，仍口渴的黄夫人可立刻跟饮，每次解除自己的 1 次口渴，不影响对方。当轮可以跟饮多次水。'
   ]])
   sections.splice(1,0,...expansions)
+  return renderGuide(sections)
+}
+
+function renderGuide(sections) {
   return sections.map(([title, paragraphs], i) =>
     `<details${i === 0 ? ' open' : ''}><summary>${title}</summary>${paragraphs.map(p => `<p>${p}</p>`).join('')}</details>`
   ).join('')
+}
+
+function englishGuide({format,order,stock,routes,doctor,wong,list,total}) {
+  const sections = [
+    ['First time aboard', [
+      rangeLabel(format,'–')+' players. The fourth bird means rescue. <strong>The highest score wins</strong>, even if your passenger has died.',
+      'Check your role, the passenger you love and the one you hate. Roles are public. Love and hate are secret. You want your love to survive and your enemy to die. Everyone starts with one supply.',
+      'Each day you pick supplies, take turns acting, then let the stern steer. For your first game, try keeping water and choosing <strong>Row · View 2</strong> on your turn. You can row without an oar.'
+    ]]
+  ]
+  if (doctor) sections.push(['Cannibals · Dr. Harter and the Cannibal card',[
+    'Dr. Harter sits between Frenchy and the Kid. After healing someone, the doctor may keep the first aid kit face up to use on a later turn. A face-up kit is still lost overboard.',
+    'As your action, play Cannibal and choose a dead passenger still on the boat. An unconscious passenger is alive and cannot be chosen. Discard the card.',
+    'Other conscious passengers may allow it or start a fight to stop it. Objectors attack and the person playing the card defends. Resolve fight wounds first. If the attackers win, the body stays aboard and nobody heals.',
+    'If nobody objects or the defenders win, remove the body, its seat and supplies. Everyone still alive aboard heals 1 wound, including the person who played the card and any unconscious passengers. Health cannot exceed its starting value.'
+  ]])
+  if (wong) sections.push(['Liquid Courage · Madame Wong and shared drinks',[
+    'Madame Wong sits between the Mate and Frenchy. When someone drinks wine, she may drink with them for free and gain the same effects. She can drink wine once per round, whether shared or her own.',
+    'Tap Wine to reveal it or to reveal and drink. Drinking takes no action and adds 3 strength in every fight this round, plus 1 thirst at the end. The W by your portrait is a reminder, not a wound.',
+    'Keep Wine face up to use again next round. You may pass it except during fights and the overboard phase. You keep the effects for the round if the card changes hands or falls overboard. Madame Wong counts as a wine drinker on navigation cards even if she shared.',
+    'When someone else uses water, a thirsty Madame Wong may share it to cancel 1 of her own thirst without affecting the other passenger. She can share water more than once per round.'
+  ]])
+  sections.push(
+    ['Bow to stern · '+order.length+' roles', [
+      'This is the starting order. Remove unused roles and their seat, love and hate cards. Size sets your base strength and wound limit. Survival points count at rescue.',
+      ...order.map(key => {
+        const r=roles[key]
+        return '<strong>'+r.name+'</strong> · Size '+r.size+' · Survival '+r.vp+' pts<br>'+r.skill
+      })
+    ]],
+    ['Step 1 · Pick supplies', [
+      'Draw one supply per conscious passenger. The conscious passenger nearest the bow looks first, keeps one and passes the rest on. Each conscious passenger keeps one in turn, moving toward the stern.',
+      (wong?'Only wine can be passed to another passenger during this phase.':'Trading is closed during this phase.')+' Deal until the deck runs out. Skip supplies once it is empty. Discards never return to the deck.'
+    ]],
+    ['Step 2 · Take turns', [
+      'Act once each, from bow to stern in the order you started the day. Swapping seats does not give you an extra action. Choose one of the following.',
+      '<strong>Row</strong> · No oar required. After supplies, tap the gold Row button on your turn. Look privately at 2 navigation cards, plus 1 per oar already face up. Save any number face down for the helm. Return the rest to the bottom of the deck. The R on your portrait lasts until day’s end.',
+      '<strong>Swap seats</strong> · Ask another passenger to trade places. Seats near the bow get an earlier pick of supplies. The stern gets a chance to steer.',
+      '<strong>Rob</strong> · Demand a particular face-up card or a random hidden card. Nobody can refuse when the Kid takes a random hidden card.',
+      '<strong>Special action</strong> · Use a first aid kit, open a parasol, look for birds with a flare'+(doctor?' or play Cannibal':'')+'. Each uses your action for the day.',
+      '<strong>Rest</strong> · End your turn. You may still respond to others.'
+    ]],
+    ['Hidden cards, face-up cards and trades', [
+      'Only you see your hand. While conscious, you may reveal supplies at any time. They stay face up even if stolen or given away. The Kid takes a hidden card immediately, before anyone can reveal it to escape. Revealing costs no action and does not automatically heal, open a parasol or look for birds.',
+      'Negotiate and trade during the action phase. In a fight, you may negotiate but cannot pass cards. Honoring a promise afterward is up to you.',
+      'Face-up cards can be targeted and can be lost overboard. Discard water, first aid kits, flares and chum after use.'+(doctor?' Dr. Harter may keep a kit.':'')
+    ]],
+    ['Fights over seats and supplies', [
+      'A passenger must be conscious and refuse a demand for a fight to start. When the Kid takes a hidden card there is no chance to resist.',
+      'The one making the demand attacks. The one refusing defends. Other conscious passengers can pick a side or stay out. Once in, you cannot withdraw. Joining costs no action.',
+      'Add up size and strength bonuses on each side. <strong>Defenders win ties.</strong> Each loser takes 1 wound. Only a winning attacker gets the swap or the card. If the requested card is gone or the target has no hidden cards left, the attacker takes nothing.',
+      'The initiator’s turn ends either way. Everyone who fought, including helpers, gets an F on their portrait. You can have both F and R in one day.'
+    ]],
+    ['Step 3 · Steer and spot birds', [
+      'The conscious passenger nearest the stern chooses one saved navigation card. Put the rest at the bottom of the deck. If there are no options, use the top card.',
+      'Resolve <strong>birds, overboard and thirst</strong> in order. A bird adds 1. A crossed-out bird removes 1, down to a minimum of zero. At 4 birds, score immediately and skip everything else.',
+      'At day’s end, put the chosen card on the bottom too. Clear rowing and fighting markers and begin the next day in the new seating order.'
+    ]],
+    ['Overboard · Life rings and chum', [
+      'Falling in usually causes 1 wound. Frenchy and passengers who have or receive a life ring in time avoid that wound. Each bucket of chum adds 1 wound to everyone in the water, even Frenchy and people with rings. Face-up chum triggers automatically when its owner falls in. Two buckets cause 2 extra wounds.',
+      'Play chum or throw a ring before everyone confirms. Anyone overboard loses all face-up supplies except life rings. Hidden cards stay. An unconscious passenger in the water without a ring dies. If already unconscious before falling in, they need a ring face up beforehand. You can give them one during the action phase.',
+      'Survivors return before thirst is resolved. Remove anyone who died at sea, their seat and all their supplies.'
+    ]],
+    ['Thirst · Up to '+(wong?'4':'3')+' per day', [
+      'Gain 1 thirst if named on the navigation card, 1 more if you rowed and it shows an oar, and 1 more if you fought and it shows a fight. Any number of fights counts just once.',
+      (wong?'Wine adds 1 more thirst. ':'')+'Spend one water card per thirst or take 1 wound for each left. Use water on yourself or someone else. An open parasol prevents 1 thirst a day.'
+    ]],
+    ['Wounds, unconsciousness and death', [
+      'With fewer wounds than your size you are awake. Equal means unconscious. More means dead. Extra strength from supplies never raises your wound limit.',
+      'Unconscious passengers are alive but cannot take or play cards, act or fight. Others may give them water or use a first aid kit on them. Healing below their size wakes them.',
+      'Death is permanent. Bodies still aboard keep their supplies. Unconscious or dead passengers cannot resist robbery or seat swaps.'
+    ]],
+    ['Scoring at rescue · Love and hate', [
+      '<strong>Survival</strong> · Score your survival points if alive, even if unconscious.',
+      '<strong>Treasure</strong> · If still aboard, score cash, jewels and paintings in hand or face up, even if dead.',
+      '<strong>Love and hate</strong> · If your love survives, score their survival points. If your enemy dies, score their size. Both apply even after your own death.',
+      '<strong>Love yourself</strong> · Survive to score twice, once for survival and once for love.',
+      '<strong>Hate yourself</strong> · You score nothing for your own survival or death. Score the size of every dead passenger except yourself and your love. Love still scores normally. If you both love and hate yourself, surviving gives you just one set of survival points.',
+      '<strong>Love and hate the same other passenger</strong> · Score their survival points if alive or their size if dead.'
+    ]],
+    ['Supplies · '+total+' cards',Object.values(stock).map(c=>'<strong>'+c.name+' × '+c.count+'</strong><br>'+c.info)],
+    ['Navigation · '+routes.length+' cards',[
+      'Numbers match the cards and log. The deck is shuffled each game, so this list does not reveal the order. Skip absent passengers and anyone removed. Named thirst, rowing and fighting can all add up.',
+      ...routes.map(n=>'<strong>'+navId(n)+' · '+birdWord(n.bird)+'</strong> · Extra thirst · '+extraThirst(n)+'<br>Overboard · '+(n.drinkers?'Wine drinkers':list(n.over))+'<br>Thirst · '+list(n.thirst)),
+      'Card 03 follows the Chinese edition. The Kid is exempt from named thirst but can still get thirsty from rowing.'+(doctor?' Two doctor expansion routes follow the Russian and Polish editions.':'')
+    ]]
+  )
+  return sections
 }

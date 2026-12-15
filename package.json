@@ -1,7 +1,7 @@
 {
   "name": "tide-room",
   "version": "1.1.0",
-  "description": "怒海求生 · 中文联机版，含食人族与借酒壮胆扩展",
+  "description": "怒海求生 · 中英双语联机版，含食人族与借酒壮胆扩展",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20" },

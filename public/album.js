@@ -1,3 +1,5 @@
+import {installLanguage, t} from './data.js'
+
 (() => {
   const print = document.querySelector('#print')
   const thumbnails = [...document.querySelectorAll('nav button')]
@@ -22,6 +24,10 @@
     }
   }
 
+  installLanguage(() => {
+    show(index)
+    for(const link of document.querySelectorAll('a')) link.href = './?lang='+t('zh','en')+location.hash
+  })
   thumbnails.forEach((button,i) => button.onclick = () => show(i))
   document.querySelector('#prev').onclick = () => show(index - 1)
   document.querySelector('#next').onclick = () => show(index + 1)

@@ -35,11 +35,120 @@ export const items={
   cannibal:{name:'人吃人',count:1,action:true,art:'tin',info:'消耗行动，指定一名仍在船上的死者。其他清醒者可发起打斗阻止。无人反对或你方获胜时移除死者，所有存活者各恢复 1 点体力。用后弃置。'},
   wine:{name:'借酒壮胆',count:3,art:'bottle',info:'亮牌后可喝一口，本轮战力 +3，轮末多渴 1 次。仅亮牌不算喝。每人每轮限一口，酒牌留在面前，失去酒牌不取消效果。'}
 }
-export const cardName=c=>items[c.kind].name+(c.value?' · '+c.value+'分':'')
+export const cardName=c=>items[c.kind].name+(c.value?' · '+c.value+t('分',' pts'):'')
 export const awake=p=>!p.lost && p.wounds<roles[p.role].size
 export const alive=p=>!p.lost && p.wounds<=roles[p.role].size
 export const strength=p=>roles[p.role].size+(p.drank?3:0)+p.face.reduce((n,c)=>n+(c.kind==='flare'?0:items[c.kind].power||0),0)
 export const phaseTitle={supply:'分配补给',action:'轮流行动',row:'划船选牌',respond:'回应请求',fight:'打斗',navigate:'选择航向',over:'落水救援',thirst:'分配淡水',end:'结算',follow:'黄夫人跟饮',object:'是否反对'}
 export function affected(list,roster){
   return roster.filter(p=>!p.lost && list.includes(p.role))
+}
+
+// The server and all room messages keep the original Chinese vocabulary.
+// Only the viewing client selects a language, including in mixed-language rooms.
+export let english = false
+export const t = (zh,en) => english ? en : zh
+export function selectLanguage(language) {
+  english = language === 'en'
+}
+
+export function installLanguage(refresh) {
+  const url = new URL(location.href)
+  let saved
+  try {saved = localStorage.getItem('boat:lang')} catch {}
+  const valid = value => ['zh','en'].includes(value)
+  const requested = url.searchParams.get('lang')
+  const button = document.getElementById('language')
+  const labels = []
+  for (const attr of ['text','aria-label','placeholder','title']) {
+    for (const el of document.querySelectorAll('[data-en-'+attr+']')) {
+      const zh = attr === 'text' ? el.textContent : el.getAttribute(attr)
+      const en = el.getAttribute('data-en-'+attr)
+      labels.push(() => {
+        if (attr === 'text') el.textContent = t(zh,en)
+        else el.setAttribute(attr,t(zh,en))
+      })
+    }
+  }
+  function apply(language) {
+    selectLanguage(language)
+    try {localStorage.setItem('boat:lang', language)} catch {}
+    document.documentElement.lang = t('zh-CN','en')
+    button.textContent = t('EN','中文')
+    button.lang = t('en','zh-CN')
+    button.title = t('Switch to English','切换至中文')
+    button.setAttribute('aria-label',button.title)
+    for (const update of labels) update()
+    refresh()
+  }
+  button.onclick = () => {
+    // Read the current URL, including any room hash added after joining.
+    const current = new URL(location.href)
+    const next = t('en','zh')
+    current.searchParams.set('lang',next)
+    history.replaceState(history.state,'',current)
+    apply(next)
+  }
+  apply(valid(requested) ? requested : valid(saved) ? saved : /^en\b/i.test(navigator.language) ? 'en' : 'zh')
+}
+
+const roleText = {
+  L:['Lady','Score double for jewels.'],
+  S:['Sir','Score double for paintings.'],
+  C:['Capt.','Each cash card is worth 2 points.'],
+  M:['Mate','Your size of 8 makes you the strongest passenger.'],
+  F:['French','You take no ordinary overboard damage. Chum still hurts you.'],
+  K:['Kid','Nobody can refuse when you take a random hidden card. They can still defend a face-up card.'],
+  D:['Doc','After healing someone, you may keep the first aid kit face up for a later turn. You still lose it if you fall overboard.'],
+  W:['Wong','When someone else uses water or drinks wine, you may drink with them without playing a card. There is no limit on water. You may drink wine only once per round, including your own.']
+}
+const itemText = {
+  water:['Water','Cancel 1 thirst for any passenger during the thirst phase. Discard after use.'],
+  cash:['Cash','Worth 1 point each if still aboard, or 2 points each for the Captain.'],
+  jewels:['Jewels','One, two or three cards score 1, 4 or 8 points in total. Lady Lauren scores double.'],
+  painting:['Painting','Two paintings are worth 3 points each and one is worth 2. Sir Stephen scores double.'],
+  medical:['First aid','Spend your action to heal 1 wound on any living passenger, including yourself. This can wake someone up. Discard after use.'],
+  oars:['Oar','You can row without an oar. Each face-up oar adds 1 strength and lets you see 1 extra navigation card when rowing.'],
+  club:['Club','Adds 2 strength while face up.'],
+  knife:['Knife','Adds 3 strength while face up.'],
+  hook:['Hook','Adds 4 strength while face up.'],
+  flare:['Flare','Spend your action to draw 3 navigation cards, resolving only their birds in order. Alternatively, add 8 strength to your side in a fight. Discard after either use.'],
+  ring:['Life ring','Prevents ordinary overboard damage. You may throw it to someone else. Give it to an unconscious passenger during the action phase, before they fall in. Keep it if you fall overboard.'],
+  parasol:['Parasol','Spend your action to open it and prevent 1 thirst each round. Revealing it alone does not open it. Lost if you fall overboard.'],
+  chum:['Chum','Play during the overboard phase to deal 1 extra wound to everyone in the water. Triggers automatically if face up when you fall in. The effects of two buckets add up.'],
+  compass:['Compass','At the helm, add 1 card from the navigation deck to your options.'],
+  cannibal:['Cannibal','Spend your action to select a dead passenger still aboard. Other conscious passengers may fight to stop you. If unopposed or your side wins, remove the body and heal 1 wound on every living passenger. Discard after use.'],
+  wine:['Wine','Drink after revealing to gain 3 strength this round and 1 extra thirst at the end. Revealing alone has no effect. One drink per passenger per round. The card stays face up. Losing it does not cancel the effects.']
+}
+const phases = {supply:'Supplies',action:'Actions',row:'Rowing',respond:'Response',fight:'Fight',navigate:'Navigation',over:'Overboard',thirst:'Thirst',end:'Scores',follow:'Shared drink',object:'Objections'}
+
+// A getter keeps imported definitions live across switches without changing
+// role IDs, card IDs or any data the server receives.
+function localized(target,key,translation) {
+  const original=target[key]
+  Object.defineProperty(target,key,{enumerable:true,get:()=>t(original,translation)})
+}
+const terms = new Map()
+for (const [key,role] of Object.entries(roles)) {
+  const [short,skill]=roleText[key]
+  terms.set(role.name,role.en)
+  localized(role,'name',role.en)
+  localized(role,'short',short)
+  localized(role,'skill',skill)
+}
+for (const [key,item] of Object.entries(items)) {
+  const [name,info]=itemText[key]
+  terms.set(item.name,name)
+  localized(item,'name',name)
+  localized(item,'info',key==='medical'?info+' Dr. Harter may keep it face up instead.':info)
+}
+localized(baseStock.medical,'name',itemText.medical[0])
+localized(baseStock.medical,'info',itemText.medical[1])
+for (const [key,title] of Object.entries(phases)) localized(phaseTitle,key,title)
+
+// Only use on role/card fields in system events, never on speech or nicknames.
+export function eventTerms(text) {
+  if (!english) return text
+  for (const [zh,en] of terms) text=text.replaceAll(zh,en)
+  return text.replace(/(\d+)分/g,'$1 pts').replaceAll('、',', ')
 }

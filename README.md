@@ -1,8 +1,12 @@
 # 怒海求生 · Lifeboat
 
-[在线游玩](https://cogniflux.me/tide-room/) · 4 至 8 人 · 手机和电脑浏览器均可游玩
+[中文游玩](https://cogniflux.me/tide-room/?lang=zh) · [Play in English](https://cogniflux.me/tide-room/?lang=en) · 4 至 8 人 · 手机和电脑浏览器均可游玩
 
-这是 Jeff Siadek 设计的桌游《Lifeboat》的非官方中文网页版。每个人都想活着靠岸，却各自有秘密的爱慕与憎恨对象。第四只海鸟出现时立即结算，总分最高者获胜。即使你的角色已经死亡，也有机会赢。
+这是 Jeff Siadek 设计的桌游《Lifeboat》的非官方中英双语网页版。每个人都想活着靠岸，却各自有秘密的爱慕与憎恨对象。第四只海鸟出现时立即结算，总分最高者获胜。即使你的角色已经死亡，也有机会赢。
+
+Use the language button at the top to switch between Chinese and English without leaving the table. Select **Rules** for the current edition. Choose **Play solo** for a practice game or **Create room** to invite friends. Everyone can play in their own language.
+
+页顶的 **EN / 中文** 按钮可在对局中切换语言。链接中的 `?lang=en` 或 `?lang=zh` 优先，其次读取本机上次选择，首次访问时跟随浏览器的中英文设置。房间链接保留 `#房间码`。玩家昵称与聊天原文保持不变。
 
 ## 开始游戏
 

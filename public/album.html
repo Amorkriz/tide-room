@@ -4,38 +4,39 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#092839">
-  <title>随船画册 · 怒海求生</title>
+  <title data-en-text="Art gallery · Lifeboat">随船画册 · 怒海求生</title>
   <link rel="icon" href="mark.svg">
   <link rel="preload" href="passengers.webp" as="image" fetchpriority="high">
   <link rel="stylesheet" href="album.css">
-  <script src="album.js" defer></script>
+  <script type="module" src="album.js"></script>
 </head>
 <body>
   <header>
-    <a href="./" class="brand"><img src="mark.svg" alt="">怒海求生 <small>LIFEBOAT</small></a>
-    <a href="./" class="back"><span aria-hidden="true">←</span> 回到游戏</a>
+    <a href="./" class="brand"><img src="mark.svg" alt=""><span data-en-text="Lifeboat">怒海求生</span> <small>LIFEBOAT</small></a>
+    <button id="language" type="button" lang="en" aria-label="Switch to English">EN</button>
+    <a href="./" class="back"><span aria-hidden="true">←</span> <b data-en-text="Back to game">回到游戏</b></a>
   </header>
   <main>
     <figure>
-      <div id="print" class="art doctor" role="img" aria-label="船医"></div>
+      <div id="print" class="art doctor" role="img" aria-label="船医" data-en-aria-label="Ship’s doctor"></div>
       <figcaption>
-        <button id="prev" aria-label="上一张">←</button>
+        <button id="prev" aria-label="上一张" data-en-aria-label="Previous illustration">←</button>
         <div aria-live="polite" aria-atomic="true"><strong id="label">船医</strong><small id="position">01 / 06</small></div>
-        <button id="next" aria-label="下一张">→</button>
+        <button id="next" aria-label="下一张" data-en-aria-label="Next illustration">→</button>
       </figcaption>
     </figure>
     <section>
-      <div class="kicker"><i></i> 新绘插画 <span>✦</span> 旅人与物资</div>
-      <h1>随船画册</h1>
-      <nav aria-label="选择插画">
-        <button aria-label="船医" aria-pressed="true"><span class="art doctor"></span></button>
-        <button aria-label="女旅客" aria-pressed="false"><span class="art traveller"></span></button>
-        <button aria-label="皮革出诊包" aria-pressed="false"><span class="art bag"></span></button>
-        <button aria-label="船用罐头" aria-pressed="false"><span class="art tin"></span></button>
-        <button aria-label="蜡封酒瓶" aria-pressed="false"><span class="art bottle"></span></button>
-        <button aria-label="搪瓷杯" aria-pressed="false"><span class="art mug"></span></button>
+      <div class="kicker"><i></i> <b data-en-text="Illustrations">新绘插画</b> <span>✦</span> <b data-en-text="Passengers &amp; supplies">旅人与物资</b></div>
+      <h1 data-en-text="Art gallery">随船画册</h1>
+      <nav aria-label="选择插画" data-en-aria-label="Choose an illustration">
+        <button aria-label="船医" data-en-aria-label="Ship’s doctor" aria-pressed="true"><span class="art doctor"></span></button>
+        <button aria-label="女旅客" data-en-aria-label="Traveler" aria-pressed="false"><span class="art traveller"></span></button>
+        <button aria-label="皮革出诊包" data-en-aria-label="Leather medical bag" aria-pressed="false"><span class="art bag"></span></button>
+        <button aria-label="船用罐头" data-en-aria-label="Tinned food" aria-pressed="false"><span class="art tin"></span></button>
+        <button aria-label="蜡封酒瓶" data-en-aria-label="Wax-sealed bottle" aria-pressed="false"><span class="art bottle"></span></button>
+        <button aria-label="搪瓷杯" data-en-aria-label="Enamel mug" aria-pressed="false"><span class="art mug"></span></button>
       </nav>
-      <p>食人族与借酒壮胆 · <a href="./">回到游戏选择扩展 →</a></p>
+      <p><span data-en-text="Cannibals &amp; Liquid Courage">食人族与借酒壮胆</span> · <a href="./" data-en-text="Choose an expansion →">回到游戏选择扩展 →</a></p>
     </section>
   </main>
 </body>

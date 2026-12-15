@@ -1,3 +1,4 @@
+import { t } from './data.js'
 import { createSound } from './sound.js'
 
 // Compare only information already sent to this seat. A single reply can
@@ -113,7 +114,7 @@ function flourish(plan, oldSeats) {
   }
   for (const id of plan.wine) {
     const portrait = seat(id)?.querySelector('.portrait')
-    if (portrait) fleck(portrait,'delta heal','酒 +3',[
+    if (portrait) fleck(portrait,'delta heal',t('酒 +3','Wine +3'),[
       {opacity:0,transform:'translateY(8px) scale(.75)'},{opacity:1,offset:.18},
       {opacity:1,offset:.7},{opacity:0,transform:'translateY(-14px)'}
     ],1050)
@@ -128,7 +129,7 @@ function flourish(plan, oldSeats) {
     if (n<0) animate(portrait.querySelector('.cast'),[
       {transform:'none'},{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}
     ],280)
-    fleck(portrait,'delta '+(n>0?'heal':n<0?'':'drink'),n>0?'+'+n:n<0?'−'+(-n):'水',[
+    fleck(portrait,'delta '+(n>0?'heal':n<0?'':'drink'),n>0?'+'+n:n<0?'−'+(-n):t('水','Water'),[
       {opacity:0,transform:'translateY(10px) scale(.75)'},{opacity:1,offset:.18},
       {opacity:1,offset:.72},{opacity:0,transform:'translateY(-14px)'}
     ],920)
@@ -157,7 +158,7 @@ export function installEffects(storage, notify) {
   let quietSync = false, interacted = false, birdTimer
   function updateToggle() {
     toggle.setAttribute('aria-pressed',String(enabled))
-    toggle.title = enabled ? '关闭音效' : '开启音效'
+    toggle.title = enabled ? t('关闭音效','Mute sound') : t('开启音效','Enable sound')
     sound.setEnabled(enabled)
   }
   updateToggle()
@@ -168,7 +169,7 @@ export function installEffects(storage, notify) {
     updateToggle()
     clearTimeout(birdTimer)
     if (enabled) { sound.unlock(); sound.play('bell') }
-    notify(enabled?'音效已开启':'音效已关闭')
+    notify(enabled?t('音效已开启','Sound on'):t('音效已关闭','Sound off'))
   })
   function pause() {
     clearTimeout(birdTimer)
@@ -210,5 +211,5 @@ export function installEffects(storage, notify) {
     }
     if (motion) flourish(plan, positions)
   }
-  return { gesture, pick, renderChange }
+  return { gesture, pick, renderChange, updateToggle }
 }

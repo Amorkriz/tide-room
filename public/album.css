@@ -64,3 +64,15 @@ p{font-size:14px;margin:22px 0 0;color:#d2e5e6}
  figure{width:min(94%,48svh)}
  nav{margin-top:16px}p{margin-top:9px}figcaption{height:55px}
 }
+
+#language{color:var(--gold);margin-left:auto;margin-right:clamp(9px,3vw,36px);min-height:44px;min-width:44px;font-weight:700}
+html:lang(en){--serif:Georgia,"Times New Roman",serif}
+html:lang(en) .brand small{display:none}
+html:lang(en) :is(.brand,h1,.kicker,figcaption strong){letter-spacing:.015em}
+html:lang(en) figcaption strong{line-height:1.2}
+html:lang(en) figcaption button{flex:none}
+@media(max-width:370px){
+ .brand img{display:none}
+ .back{font-size:13px}
+ .back span{margin-right:2px}
+}
