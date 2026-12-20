@@ -91,7 +91,7 @@ async function act(op, extra={}){
   else busy=true
   const before=seatToken
   try{
-    const response=await fetch('./game',{method:'POST',headers:{'Content-Type':'application/json', Authorization:'Bearer '+seatToken},
+    const response=globalThis.ClubTable?await ClubTable.tide(op,extra,state):await fetch('./game',{method:'POST',headers:{'Content-Type':'application/json', Authorization:'Bearer '+seatToken},
       body:JSON.stringify({op,code:state?.code,rev:state?.rev,...extra}),signal:AbortSignal.timeout(sync?12500:25000)})
     const result=await response.json()
     if(before!==seatToken||sync&&busy)return
@@ -145,9 +145,25 @@ async function act(op, extra={}){
     else busy=false
   }
 }
+// The standalone table and its existing invites stay usable on their own.
+function clubRoom(join=false, name='', seats) {
+  if(globalThis.ClubTable || !(location.hostname==='cogniflux.me'||location.hostname==='localhost'&&location.port==='19371')
+      || new URLSearchParams(location.search).has('legacy'))return false
+  const url=new URL(join?'/room/join':'/room/new',location.origin)
+  url.searchParams.set('game','tide')
+  url.searchParams.set('lang',t('zh','en'))
+  if(seats)url.searchParams.set('seats',seats)
+  if(name)try{sessionStorage.setItem('tableclub.draft',name)}catch{}
+  location.assign(url.href)
+  return true
+}
 function enter(practice=false,format){
   const name=$('name').value.trim()||(practice?t('旅人','Traveler'):'')
   const code=$('code').value.trim().toUpperCase()
+  if(!practice&&mode==='create'&&clubRoom(false,name))return
+  if(!practice&&mode==='join'&&!location.hash&&/^T[A-HJ-NP-Z2-9]{7}$/.test(code)&&!storage.get(code)&&!new URLSearchParams(location.search).has('legacy')&&(location.hostname==='cogniflux.me'||location.hostname==='localhost'&&location.port==='19371')){
+    location.assign('/room/'+code+'?lang='+t('zh','en'));return
+  }
   if(!name) return $('name').focus()
   if(!practice&&mode==='join'&&!/^[A-Z2-9]{8}$/.test(code))return toast(t('请输入 8 位房间码','Enter an 8-character room code.'))
   storage.set('name',name)
@@ -595,12 +611,16 @@ installLanguage(()=>{
 })
 $('name').value=storage.get('name')
 const code=location.hash.slice(1).toUpperCase()
-if(/^[A-Z2-9]{8}$/.test(code)){
+if(globalThis.ClubTable){
+  seatToken='club'
+  if(ClubTable.replay)ClubTable.mount(next=>{state=next;render()})
+  else act('sync')
+}else if(/^[A-Z2-9]{8}$/.test(code)){
   $('code').value=code
   if(storage.get(code))resume(code)
   else home('join')
 }else home('create')
-const refresh=()=>{if(seatToken&&!document.hidden)act('sync',{code:state?.code||$('code').value})}
+const refresh=()=>{if(!globalThis.ClubTable?.replay&&seatToken&&!document.hidden)act('sync',{code:state?.code||$('code').value})}
 setInterval(refresh,1350)
 document.addEventListener('visibilitychange',refresh)
 window.addEventListener('hashchange',()=>location.reload())
